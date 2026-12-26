@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   aggregateTrends,
   fetchAggregatedTrends,
+  fetchTagTimelines,
 } from '../src/api/trends.ts';
 
 function replaceGlobal(t, name, value) {
@@ -104,4 +105,54 @@ test('returns successful instance trends alongside per-instance errors', async (
     { instanceUrl: 'https://broken.example', message: 'HTTP 503' },
   ]);
   assert.equal(typeof result.fetchedAt, 'number');
+});
+
+test('merges external tag timelines with source labels, sorting, and deduplication', async (t) => {
+  const requests = [];
+  const makeStatus = (id, createdAt, uri) => ({
+    id,
+    created_at: createdAt,
+    uri,
+    url: uri,
+    reblog: null,
+    account: { id: `account-${id}` },
+  });
+  const sharedUri = 'https://remote.example/statuses/shared';
+
+  replaceGlobal(t, 'fetch', async (url) => {
+    const requestUrl = String(url);
+    requests.push(requestUrl);
+    if (requestUrl.startsWith('https://one.example/')) {
+      return Response.json([
+        makeStatus('shared', '2025-01-01T00:00:00Z', sharedUri),
+        makeStatus('one-new', '2025-01-03T00:00:00Z', 'https://remote.example/statuses/one-new'),
+      ]);
+    }
+    if (requestUrl.startsWith('https://two.example/')) {
+      return Response.json([
+        makeStatus('two-shared', '2025-01-02T00:00:00Z', sharedUri),
+        makeStatus('two-new', '2025-01-04T00:00:00Z', 'https://remote.example/statuses/two-new'),
+      ]);
+    }
+    return new Response('unavailable', { status: 503 });
+  });
+
+  const result = await fetchTagTimelines(
+    ['https://one.example', 'https://two.example', 'https://broken.example'],
+    '#Hello World',
+  );
+
+  assert.equal(requests.length, 3);
+  assert.equal(
+    requests.every((url) => url.includes('/api/v1/timelines/tag/Hello%20World?limit=20')),
+    true,
+  );
+  assert.deepEqual(
+    result.statuses.map((item) => item.status.id),
+    ['two-new', 'one-new', 'shared'],
+  );
+  assert.equal(result.statuses[2].sourceInstanceUrl, 'https://one.example');
+  assert.deepEqual(result.errors, [
+    { instanceUrl: 'https://broken.example', message: 'HTTP 503' },
+  ]);
 });

@@ -19,7 +19,7 @@ interface RightSidebarProps {
   trends: AggregatedTrend[];
   trendsLoading: boolean;
   hasTrendInstances: boolean;
-  onSelectTrend: (name: string) => void;
+  onSelectTrend: (trend: AggregatedTrend) => void;
   onOpenTrending: () => void;
   onOpenSettings: () => void;
 }
@@ -208,7 +208,7 @@ export function RightSidebar({
                 title={trend.sources
                   .map((source) => getTrendInstanceHost(source.instanceUrl))
                   .join(', ')}
-                onClick={() => onSelectTrend(trend.name)}
+                onClick={() => onSelectTrend(trend)}
               >
                 <span className="trending-sidebar-copy">
                   <strong>#{trend.name}</strong>

@@ -33,6 +33,7 @@ import { MediaModal } from './MediaModal';
 
 interface StatusCardProps {
   status: Status;
+  sourceServer?: string;
   currentUserId: string;
   focal?: boolean;
   onReply: (status: Status) => void;
@@ -46,6 +47,7 @@ interface StatusCardProps {
 
 export function StatusCard({
   status,
+  sourceServer,
   currentUserId,
   focal = false,
   onReply,
@@ -98,16 +100,35 @@ export function StatusCard({
       : translatedHtml
         ? 'Übersetzung anzeigen'
         : 'Beitrag übersetzen';
-  const canDelete = Boolean(onDelete && !isReblog && target.account.id === currentUserId);
+  const canDelete = Boolean(
+    !sourceServer && onDelete && !isReblog && target.account.id === currentUserId,
+  );
   const visualMedia = target.media_attachments.filter((m) => m.type !== 'audio');
   const audioMedia = target.media_attachments.filter((m) => m.type === 'audio');
+
+  function openExternal(url: string | null | undefined) {
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+  }
 
   function handleCardClick(e: React.MouseEvent) {
     if (focal) return;
     // Ignore clicks on interactive elements or links inside post content
     const el = e.target as HTMLElement;
     if (el.closest('a, button, video, audio')) return;
+    if (sourceServer) {
+      openExternal(target.url || target.uri);
+      return;
+    }
     onOpenThread(target);
+  }
+
+  function handleAccountClick(e: React.MouseEvent) {
+    e.stopPropagation();
+    if (sourceServer) {
+      openExternal(target.account.url);
+      return;
+    }
+    onSelectAccount(target.account);
   }
 
   async function handleTranslate(e: React.MouseEvent) {
@@ -180,6 +201,13 @@ export function StatusCard({
       className={`status-card ${focal ? 'focal' : ''}`}
       onClick={handleCardClick}
     >
+      {sourceServer && (
+        <div className="status-context-banner external-source-banner">
+          <ExternalLink size={14} aria-hidden="true" />
+          <span>von Server {sourceServer}</span>
+        </div>
+      )}
+
       {isReblog && (
         <div className="status-context-banner">
           <Repeat2 size={14} />
@@ -190,10 +218,7 @@ export function StatusCard({
       <div className="status-row">
         <button
           type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelectAccount(target.account);
-          }}
+          onClick={handleAccountClick}
           style={{ alignSelf: 'flex-start' }}
           aria-label={`Profil von ${getDisplayName(target.account)} öffnen`}
         >
@@ -209,10 +234,7 @@ export function StatusCard({
           <div className="status-header">
             <span
               className="status-author-name"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelectAccount(target.account);
-              }}
+              onClick={handleAccountClick}
               dangerouslySetInnerHTML={{ __html: displayNameHtml }}
             />
             <span className="status-author-handle">@{target.account.acct}</span>
@@ -385,48 +407,69 @@ export function StatusCard({
           )}
 
           <div className="status-actions">
-            <button
-              type="button"
-              className="action-btn reply"
-              onClick={(e) => {
-                e.stopPropagation();
-                onReply(target);
-              }}
-              aria-label="Antworten"
-              title="Antworten"
-            >
-              <MessageCircle size={18} />
-              <span>{formatCount(target.replies_count)}</span>
-            </button>
+            {sourceServer ? (
+              <span className="action-btn external-action">
+                <MessageCircle size={18} />
+                <span>{formatCount(target.replies_count)}</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="action-btn reply"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onReply(target);
+                }}
+                aria-label="Antworten"
+                title="Antworten"
+              >
+                <MessageCircle size={18} />
+                <span>{formatCount(target.replies_count)}</span>
+              </button>
+            )}
 
-            <button
-              type="button"
-              className={`action-btn boost ${target.reblogged ? 'active' : ''}`}
-              onClick={handleBoost}
-              disabled={boosting || target.visibility === 'direct'}
-              aria-label={target.reblogged ? 'Boost entfernen' : 'Boosten'}
-              title={target.reblogged ? 'Boost entfernen' : 'Boosten'}
-            >
-              <Repeat2 size={19} />
-              <span>{formatCount(target.reblogs_count)}</span>
-            </button>
+            {sourceServer ? (
+              <span className="action-btn external-action">
+                <Repeat2 size={19} />
+                <span>{formatCount(target.reblogs_count)}</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                className={`action-btn boost ${target.reblogged ? 'active' : ''}`}
+                onClick={handleBoost}
+                disabled={boosting || target.visibility === 'direct'}
+                aria-label={target.reblogged ? 'Boost entfernen' : 'Boosten'}
+                title={target.reblogged ? 'Boost entfernen' : 'Boosten'}
+              >
+                <Repeat2 size={19} />
+                <span>{formatCount(target.reblogs_count)}</span>
+              </button>
+            )}
 
-            <button
-              type="button"
-              className={`action-btn like ${target.favourited ? 'active' : ''}`}
-              onClick={handleLike}
-              disabled={liking}
-              aria-label={target.favourited ? 'Like entfernen' : 'Liken'}
-              title={target.favourited ? 'Like entfernen' : 'Liken'}
-            >
-              <Heart
-                size={18}
-                fill={target.favourited ? 'currentColor' : 'none'}
-              />
-              <span>{formatCount(target.favourites_count)}</span>
-            </button>
+            {sourceServer ? (
+              <span className="action-btn external-action">
+                <Heart size={18} />
+                <span>{formatCount(target.favourites_count)}</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                className={`action-btn like ${target.favourited ? 'active' : ''}`}
+                onClick={handleLike}
+                disabled={liking}
+                aria-label={target.favourited ? 'Like entfernen' : 'Liken'}
+                title={target.favourited ? 'Like entfernen' : 'Liken'}
+              >
+                <Heart
+                  size={18}
+                  fill={target.favourited ? 'currentColor' : 'none'}
+                />
+                <span>{formatCount(target.favourites_count)}</span>
+              </button>
+            )}
 
-            {onToggleBookmark && (
+            {!sourceServer && onToggleBookmark && (
               <button
                 type="button"
                 className={`action-btn bookmark ${target.bookmarked ? 'active' : ''}`}
@@ -459,17 +502,22 @@ export function StatusCard({
               >
                 <Trash2 size={17} />
               </button>
-            ) : target.url ? (
+            ) : target.url || sourceServer ? (
               <a
-                href={target.url}
+                href={target.url || target.uri}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="action-btn reply"
                 onClick={(e) => e.stopPropagation()}
-                aria-label="Original öffnen"
+                aria-label={
+                  sourceServer
+                    ? `Original von Server ${sourceServer} öffnen`
+                    : 'Original öffnen'
+                }
                 title="Original öffnen"
               >
                 <ExternalLink size={16} />
+                {sourceServer && <span>Original</span>}
               </a>
             ) : (
               <span />

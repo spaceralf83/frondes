@@ -14,6 +14,7 @@ import { usePwaInstall } from './hooks/usePwaInstall';
 import { usePwaUpdate } from './hooks/usePwaUpdate';
 import { useTrending } from './hooks/useTrending';
 import { MastodonClient, type FediverseClient } from './api/client';
+import type { AggregatedTrend } from './api/trends';
 import { createDemoSession, DemoClient } from './api/mockClient';
 import {
   clearPendingOAuthState,
@@ -64,7 +65,7 @@ type Route =
   | { view: 'trending' }
   | { view: 'settings' }
   | { view: 'bookmarks' }
-  | { view: 'search'; query: string }
+  | { view: 'search'; query: string; trend?: AggregatedTrend }
   | { view: 'profile'; account: Account }
   | { view: 'follows'; account: Account; tab: FollowListTab }
   | { view: 'thread'; status: Status };
@@ -1085,8 +1086,12 @@ export function App() {
             loading={trendingLoading}
             fetchedAt={trendingFetchedAt}
             onRefresh={() => void refreshTrending()}
-            onSelectTrend={(name) =>
-              navigateRoot({ view: 'search', query: `#${name}` })
+            onSelectTrend={(trend) =>
+              navigateRoot({
+                view: 'search',
+                query: `#${trend.name}`,
+                trend,
+              })
             }
             onOpenSettings={() => navigateRoot({ view: 'settings' })}
           />
@@ -1159,6 +1164,7 @@ export function App() {
             client={client}
             currentUser={currentUser}
             initialQuery={currentRoute.query}
+            trend={currentRoute.trend}
             relationships={relationships}
             onEnsureRelationships={ensureRelationships}
             onToggleFollow={handleToggleFollow}
@@ -1252,7 +1258,9 @@ export function App() {
         trends={trendingTopics}
         trendsLoading={trendingLoading}
         hasTrendInstances={trendInstances.length > 0}
-        onSelectTrend={(name) => navigateRoot({ view: 'search', query: `#${name}` })}
+        onSelectTrend={(trend) =>
+          navigateRoot({ view: 'search', query: `#${trend.name}`, trend })
+        }
         onOpenTrending={() => navigateRoot({ view: 'trending' })}
         onOpenSettings={() => navigateRoot({ view: 'settings' })}
       />
