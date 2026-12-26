@@ -59,6 +59,10 @@ Hashtags werden ohne Berücksichtigung der Groß-/Kleinschreibung zusammengefüh
 
 In der Desktop-Ansicht zeigt die Karte unter den Serverinformationen die fünf nutzungsstärksten Hashtags. Ein Klick auf einen Trend öffnet die Beitragssuche für dieses Hashtag.
 
+Dabei werden die Suchtreffer der eigenen Instanz zuerst auf Accounts eingegrenzt, denen du folgst. Das ist eine Filterung der gelieferten Suchtreffer, keine vollständige Durchsuchung der Historie aller gefolgten Accounts. Gibt es keine passenden Treffer, fragt nit-x zusätzlich die öffentlichen Tag-Timelines (`/api/v1/timelines/tag/:hashtag`) der anderen Trend-Quellserver ab. Die Ergebnisse werden dedupliziert und chronologisch zusammengeführt.
+
+Externe Beiträge sind read-only und mit **„von Server X“** sowie einem Link zum Original gekennzeichnet. Like, Boost, Reply und Lesezeichen werden für diese fremden Status-IDs nicht angeboten. Voraussetzung ist, dass der jeweilige Quellserver die Tag-Timeline öffentlich und per CORS freigibt.
+
 ## Push-Benachrichtigungen
 
 Push-Benachrichtigungen werden unter **Einstellungen → App & Benachrichtigungen** aktiviert und benötigen HTTPS, einen Browser mit Web-Push-Unterstützung sowie einen Server mit VAPID-Schlüssel und `/api/v1/push/subscription`. Der OAuth-Login fragt den zusätzlichen Scope `push` nur an, wenn der Server einen VAPID-Schlüssel publiziert.

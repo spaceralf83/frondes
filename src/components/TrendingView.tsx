@@ -18,7 +18,7 @@ interface TrendingViewProps {
   loading: boolean;
   fetchedAt: number | null;
   onRefresh: () => void;
-  onSelectTrend: (name: string) => void;
+  onSelectTrend: (trend: AggregatedTrend) => void;
   onOpenSettings: () => void;
 }
 
@@ -129,7 +129,7 @@ export function TrendingView({
               type="button"
               className="trending-item"
               key={trend.name.toLowerCase()}
-              onClick={() => onSelectTrend(trend.name)}
+              onClick={() => onSelectTrend(trend)}
             >
               <span className="trending-rank" aria-hidden="true">
                 {index + 1}
