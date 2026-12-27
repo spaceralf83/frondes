@@ -81,7 +81,30 @@ Da **nit-x** eine reine statische Single-Page-Application (SPA) ohne eigenes Bac
 > - **HTTPS** ist Voraussetzung für die PWA-Installation und den Service Worker.
 > - Ein **SPA-Fallback auf `/index.html`** ist erforderlich, damit der OAuth2-Redirect auf `/oauth/callback` korrekt verarbeitet wird.
 
-### 1. Build erstellen und auf den Server kopieren
+### 1a. Automatischer Abruf vom GitHub-Release (empfohlen)
+
+Bei jedem erfolgreichen Push auf `main` veröffentlicht GitHub Actions das fertige Produktions-Build als `nit-x-dist.tar.gz` samt `SHA256SUMS` im Rolling-Release `latest`.
+
+Mit dem beiliegenden Skript [`deploy/update-nit-x.sh`](deploy/update-nit-x.sh) holt dein Server neue Builds automatisch ab, prüft die SHA-256-Prüfsumme, entpackt in `/var/www/nit-x/releases/<sha>` und schaltet den Symlink `/var/www/nit-x/current` atomar um (ältere Releases bleiben für schnelle Rollbacks erhalten):
+
+```bash
+sudo install -m 0755 deploy/update-nit-x.sh /usr/local/bin/update-nit-x.sh
+sudo mkdir -p /var/www/nit-x
+sudo /usr/local/bin/update-nit-x.sh
+```
+
+Für regelmäßige automatische Updates alle 15 Minuten via `systemd`-Timer:
+
+```bash
+sudo install -m 0644 deploy/nit-x-update.service /etc/systemd/system/nit-x-update.service
+sudo install -m 0644 deploy/nit-x-update.timer /etc/systemd/system/nit-x-update.timer
+sudo systemctl daemon-reload
+sudo systemctl enable --now nit-x-update.timer
+```
+
+> **Hinweis:** Bei Nutzung von `update-nit-x.sh` zeige in deiner Caddy- oder Nginx-Konfiguration auf `/var/www/nit-x/current` als Webroot statt `/var/www/nit-x`. Optionale Anpassungen (`NITX_REPO`, `NITX_RELEASE_TAG`, `NITX_INSTALL_DIR`, `NITX_KEEP_RELEASES`) können in `/etc/default/nit-x-update` hinterlegt werden.
+
+### 1b. Alternativ: Manuell bauen und kopieren
 
 ```bash
 npm install
@@ -94,7 +117,7 @@ sudo cp -r dist/* /var/www/nit-x/
 
 ```caddy
 nit-x.deine-domain.de {
-    root * /var/www/nit-x
+    root * /var/www/nit-x/current
     encode gzip zstd
     header /sw.js Cache-Control "no-cache"
     header /manifest.webmanifest Cache-Control "no-cache"
@@ -103,7 +126,7 @@ nit-x.deine-domain.de {
 }
 ```
 
-Caddy kümmert sich automatisch um das TLS-Zertifikat (Let's Encrypt).
+Caddy kümmert sich automatisch um das TLS-Zertifikat (Let's Encrypt). *(Bei manuellem Deployment aus 1b stattdessen `root * /var/www/nit-x` verwenden.)*
 
 ### 2b. Betrieb mit Nginx
 
@@ -124,7 +147,7 @@ server {
     ssl_certificate     /etc/letsencrypt/live/nit-x.deine-domain.de/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/nit-x.deine-domain.de/privkey.pem;
 
-    root /var/www/nit-x;
+    root /var/www/nit-x/current;
     index index.html;
 
     # SPA-Fallback (wichtig für /oauth/callback)
@@ -142,6 +165,8 @@ server {
     }
 }
 ```
+
+*(Bei manuellem Deployment aus 1b stattdessen `root /var/www/nit-x;` verwenden.)*
 
 ## Lizenzen und Drittkomponenten
 
