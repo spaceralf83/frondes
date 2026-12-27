@@ -1,0 +1,16 @@
+[Unit]
+Description=Update nit-x static build from GitHub Release
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/default/nit-x-update
+ExecStart=/usr/local/bin/update-nit-x.sh
+
+# Minimale Sandbox-Härtung (schreibt nur in /var/www/nit-x)
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/www/nit-x
