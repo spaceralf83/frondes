@@ -1112,6 +1112,12 @@ select {
   color: var(--danger);
 }
 
+.composer-char-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -2px;
+}
+
 .composer-toolbar {
   display: flex;
   align-items: center;
@@ -1119,13 +1125,15 @@ select {
   gap: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--border-subtle);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .composer-tools-left {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
   flex-wrap: wrap;
 }
 
@@ -1133,11 +1141,13 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 6px 10px;
+  padding: 6px 8px;
   border-radius: 9999px;
   font-size: 12px;
   font-weight: 600;
   color: var(--accent);
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background-color 0.15s ease;
 }
 
@@ -1153,12 +1163,14 @@ select {
   background: transparent;
   border: 1px solid var(--border-color);
   border-radius: 9999px;
-  padding: 5px 10px;
+  padding: 5px 8px;
   font-size: 12px;
   font-weight: 600;
   color: var(--accent);
   cursor: pointer;
   outline: none;
+  min-width: 0;
+  max-width: 132px;
 }
 
 .visibility-select option {
@@ -1169,7 +1181,13 @@ select {
 .composer-tools-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.composer-tools-right .btn-primary {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .char-counter {
