@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import type { FediverseClient } from '../api/client';
 import type { Account, CreateStatusPayload, Status, StatusTag } from '../types/mastodon';
+import { extractKnownAccounts } from '../utils/mentions';
 import { Composer } from './Composer';
 import { StatusCard } from './StatusCard';
 
@@ -11,6 +12,7 @@ interface ThreadViewProps {
   currentUser: Account;
   maxCharacters: number;
   knownHashtags: StatusTag[];
+  knownAccounts: Account[];
   onBack: () => void;
   onReplySubmit: (payload: CreateStatusPayload) => Promise<Status>;
   onReplyModal: (status: Status) => void;
@@ -28,6 +30,7 @@ export function ThreadView({
   currentUser,
   maxCharacters,
   knownHashtags,
+  knownAccounts,
   onBack,
   onReplySubmit,
   onReplyModal,
@@ -42,6 +45,15 @@ export function ThreadView({
   const [ancestors, setAncestors] = useState<Status[]>([]);
   const [descendants, setDescendants] = useState<Status[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const threadKnownAccounts = useMemo(
+    () =>
+      extractKnownAccounts({
+        statuses: [focalStatus, ...ancestors, ...descendants],
+        extraAccounts: knownAccounts,
+      }),
+    [focalStatus, ancestors, descendants, knownAccounts],
+  );
 
   useEffect(() => {
     setFocalStatus(initialStatus);
@@ -161,6 +173,7 @@ export function ThreadView({
         currentUser={currentUser}
         maxCharacters={maxCharacters}
         knownHashtags={knownHashtags}
+        knownAccounts={threadKnownAccounts}
         replyTo={focalStatus}
         placeholder="Deine Antwort posten…"
         submitLabel="Antworten"

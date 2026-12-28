@@ -16,6 +16,7 @@ import type {
   WebPushSubscriptionInput,
 } from '../types/mastodon';
 import { rankSimilarHashtags } from '../utils/hashtags';
+import { rankMentionAccounts } from '../utils/mentions';
 import type { FediverseClient } from './client';
 
 function makeAvatar(initials: string, bg: string): string {
@@ -512,6 +513,13 @@ export class DemoClient implements FediverseClient {
     if (!cleaned) return [];
     const ranked = rankSimilarHashtags(cleaned, this.hashtags, limit);
     return structuredClone(ranked.map((item) => item.tag));
+  }
+
+  async searchAccounts(query: string, limit = 10): Promise<Account[]> {
+    const cleaned = query.trim().replace(/^@/, '');
+    if (!cleaned) return [];
+    const ranked = rankMentionAccounts(cleaned, this.accounts, limit);
+    return structuredClone(ranked.map((item) => item.account));
   }
 
   async getAccount(id: string): Promise<Account> {

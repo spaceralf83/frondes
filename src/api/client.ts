@@ -43,6 +43,7 @@ export interface FediverseClient {
     limit?: number,
   ): Promise<SearchResults>;
   searchHashtags(query: string, limit?: number): Promise<StatusTag[]>;
+  searchAccounts(query: string, limit?: number): Promise<Account[]>;
   getAccount(id: string): Promise<Account>;
   getAccountStatuses(id: string, maxId?: string, limit?: number): Promise<PageResult<Status>>;
   getAccountFollowing(id: string, maxId?: string, limit?: number): Promise<PageResult<Account>>;
@@ -325,6 +326,13 @@ export class MastodonClient implements FediverseClient {
     if (!cleaned) return [];
     const results = await this.search(cleaned, 'hashtags', false, limit);
     return results.hashtags;
+  }
+
+  async searchAccounts(query: string, limit = 10): Promise<Account[]> {
+    const cleaned = query.trim().replace(/^@/, '');
+    if (!cleaned) return [];
+    const results = await this.search(cleaned, 'accounts', false, limit);
+    return results.accounts;
   }
 
   async getAccount(id: string): Promise<Account> {
