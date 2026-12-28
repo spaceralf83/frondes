@@ -16,6 +16,7 @@ interface FollowListViewProps {
   onBack: () => void;
   onEnsureRelationships: (ids: string[]) => Promise<void>;
   onToggleFollow: (accountId: string, currentlyFollowing: boolean) => Promise<void>;
+  onToggleBlock: (accountId: string, currentlyBlocking: boolean) => Promise<void>;
   onSelectAccount: (account: Account) => void;
 }
 
@@ -28,6 +29,7 @@ export function FollowListView({
   onBack,
   onEnsureRelationships,
   onToggleFollow,
+  onToggleBlock,
   onSelectAccount,
 }: FollowListViewProps) {
   const [tab, setTab] = useState<FollowListTab>(initialTab);
@@ -188,6 +190,7 @@ export function FollowListView({
               currentUserId={currentUser.id}
               onSelectAccount={onSelectAccount}
               onToggleFollow={onToggleFollow}
+              onToggleBlock={onToggleBlock}
             />
           ))}
 

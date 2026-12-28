@@ -50,6 +50,8 @@ export interface FediverseClient {
   getRelationships(ids: string[]): Promise<Relationship[]>;
   followAccount(id: string): Promise<Relationship>;
   unfollowAccount(id: string): Promise<Relationship>;
+  blockAccount(id: string): Promise<Relationship>;
+  unblockAccount(id: string): Promise<Relationship>;
   setAccountNotify(id: string, notify: boolean): Promise<Relationship>;
   uploadMedia(file: File, description?: string): Promise<MediaAttachment>;
   createStatus(payload: CreateStatusPayload): Promise<Status>;
@@ -401,6 +403,22 @@ export class MastodonClient implements FediverseClient {
   async unfollowAccount(id: string): Promise<Relationship> {
     const { data } = await this.request<Relationship>(
       `/api/v1/accounts/${encodeURIComponent(id)}/unfollow`,
+      { method: 'POST', body: JSON.stringify({}) },
+    );
+    return data;
+  }
+
+  async blockAccount(id: string): Promise<Relationship> {
+    const { data } = await this.request<Relationship>(
+      `/api/v1/accounts/${encodeURIComponent(id)}/block`,
+      { method: 'POST', body: JSON.stringify({}) },
+    );
+    return data;
+  }
+
+  async unblockAccount(id: string): Promise<Relationship> {
+    const { data } = await this.request<Relationship>(
+      `/api/v1/accounts/${encodeURIComponent(id)}/unblock`,
       { method: 'POST', body: JSON.stringify({}) },
     );
     return data;

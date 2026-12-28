@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, BellPlus, BellRing } from 'lucide-react';
+import { ArrowLeft, Ban } from 'lucide-react';
 import type { FediverseClient } from '../api/client';
 import type {
   Account,
@@ -13,6 +13,7 @@ import {
   sanitizeDisplayNameHtml,
   sanitizeStatusHtml,
 } from '../utils/format';
+import { AccountActionButtons } from './AccountActionButtons';
 import { EditProfileModal } from './EditProfileModal';
 import type { FollowListTab } from './FollowListView';
 import { StatusCard } from './StatusCard';
@@ -25,6 +26,7 @@ interface ProfileViewProps {
   onBack: () => void;
   onEnsureRelationships: (ids: string[]) => Promise<void>;
   onToggleFollow: (accountId: string, currentlyFollowing: boolean) => Promise<void>;
+  onToggleBlock: (accountId: string, currentlyBlocking: boolean) => Promise<void>;
   onToggleNotify: (accountId: string, currentlyNotifying: boolean) => Promise<void>;
   onOpenFollowList: (account: Account, tab: FollowListTab) => void;
   onUpdateProfile: (payload: UpdateProfilePayload) => Promise<Account>;
@@ -45,6 +47,7 @@ export function ProfileView({
   onBack,
   onEnsureRelationships,
   onToggleFollow,
+  onToggleBlock,
   onToggleNotify,
   onOpenFollowList,
   onUpdateProfile,
@@ -61,15 +64,10 @@ export function ProfileView({
   const [nextMaxId, setNextMaxId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [followBusy, setFollowBusy] = useState(false);
-  const [notifyBusy, setNotifyBusy] = useState(false);
-  const [hoverFollow, setHoverFollow] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
 
   const isMe = account.id === currentUser.id;
-  const isFollowing = Boolean(relationship?.following);
-  const isRequested = Boolean(relationship?.requested);
-  const isNotifying = Boolean(relationship?.notifying);
+  const isBlocking = Boolean(relationship?.blocking);
 
   useEffect(() => {
     setAccount(initialAccount);
@@ -113,26 +111,6 @@ export function ProfileView({
       setNextMaxId(page.nextMaxId);
     } finally {
       setLoadingMore(false);
-    }
-  }
-
-  async function handleFollowToggle() {
-    if (followBusy) return;
-    setFollowBusy(true);
-    try {
-      await onToggleFollow(account.id, isFollowing || isRequested);
-    } finally {
-      setFollowBusy(false);
-    }
-  }
-
-  async function handleNotifyToggle() {
-    if (notifyBusy || !isFollowing) return;
-    setNotifyBusy(true);
-    try {
-      await onToggleNotify(account.id, isNotifying);
-    } finally {
-      setNotifyBusy(false);
     }
   }
 
@@ -196,51 +174,14 @@ export function ProfileView({
                 Profil bearbeiten
               </button>
             ) : (
-              <>
-                {isFollowing && (
-                  <button
-                    id="account-notify-btn"
-                    type="button"
-                    className={`profile-notify-btn ${isNotifying ? 'active' : ''}`}
-                    disabled={notifyBusy}
-                    onClick={handleNotifyToggle}
-                    aria-pressed={isNotifying}
-                    aria-label={
-                      isNotifying
-                        ? `Beitrags-Mitteilungen für @${account.acct} deaktivieren`
-                        : `Mitteilungen für neue Beiträge von @${account.acct} aktivieren`
-                    }
-                    title={
-                      isNotifying
-                        ? 'Beitrags-Mitteilungen aktiv (zum Deaktivieren klicken)'
-                        : 'Mitteilungen für neue Beiträge aktivieren'
-                    }
-                  >
-                    {isNotifying ? <BellRing size={18} /> : <BellPlus size={18} />}
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  className={
-                    isFollowing || isRequested ? 'btn-outline following' : 'btn-solid'
-                  }
-                  disabled={followBusy}
-                  onClick={handleFollowToggle}
-                  onMouseEnter={() => setHoverFollow(true)}
-                  onMouseLeave={() => setHoverFollow(false)}
-                >
-                  {followBusy
-                    ? '…'
-                    : isRequested
-                      ? 'Angefragt'
-                      : isFollowing
-                        ? hoverFollow
-                          ? 'Entfolgen'
-                          : 'Folge ich'
-                        : 'Folgen'}
-                </button>
-              </>
+              <AccountActionButtons
+                account={account}
+                relationship={relationship}
+                showNotify
+                onToggleFollow={onToggleFollow}
+                onToggleBlock={onToggleBlock}
+                onToggleNotify={onToggleNotify}
+              />
             )}
           </div>
         </div>
@@ -282,6 +223,13 @@ export function ProfileView({
             <strong>{formatCount(account.statuses_count) || '0'}</strong> Beiträge
           </span>
         </div>
+
+        {isBlocking && !isMe && (
+          <div className="profile-blocked-notice" role="status">
+            <Ban size={15} aria-hidden="true" />
+            <span>Du hast diesen Account blockiert.</span>
+          </div>
+        )}
       </div>
 
       {loading ? (
