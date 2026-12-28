@@ -170,19 +170,20 @@ server {
 
 ## Lizenzen und Drittkomponenten
 
-nit-x steht unter der [MIT-Lizenz](LICENSE). Eingebundene Drittkomponenten bleiben unter ihren eigenen Lizenzen. Die für den Produktions-Build relevanten Hinweise stehen in [THIRD_PARTY_NOTICES.md](public/THIRD_PARTY_NOTICES.md); die vollständigen Lizenztexte liegen in [`public/licenses/`](public/licenses/).
+nit-x steht unter der [MIT-Lizenz](LICENSE). Eingebundene Drittkomponenten bleiben unter ihren eigenen Lizenzen. Die für den Produktions-Build relevanten Hinweise stehen in [THIRD_PARTY_NOTICES.html](public/THIRD_PARTY_NOTICES.html) (browserfreundliche Ansicht) sowie [THIRD_PARTY_NOTICES.md](public/THIRD_PARTY_NOTICES.md); die vollständigen Lizenztexte liegen in [`public/licenses/`](public/licenses/).
 
-Vite kopiert beide beim Build unverändert nach `dist/`. Bei einem Deployment entsprechend der obigen Anleitung bleiben die Hinweise deshalb unter `/THIRD_PARTY_NOTICES.md` und die Lizenztexte unter `/licenses/` abrufbar. Das HTML verweist zusätzlich über `rel="license"` auf die Notice.
+Beim Build werden `LICENSE`, `THIRD_PARTY_NOTICES.html`, `THIRD_PARTY_NOTICES.md`, `licenses/` und `bergamot/` vollständig nach `dist/` (und ins Release-Archiv `nit-x-dist.tar.gz`) übernommen und vom Service-Worker-SPA-Fallback (`navigateFallbackDenylist`) ausgenommen. Sie bleiben dadurch auch bei aktivem PWA-Service-Worker direkt unter `/LICENSE`, `/THIRD_PARTY_NOTICES.html`, `/THIRD_PARTY_NOTICES.md`, `/licenses/` und `/bergamot/NOTICE.txt` abrufbar. Zusätzlich verlinken die App-Oberfläche (Einstellungen, Login und Übersetzungsanzeige) sowie `<link rel="license">` direkt auf diese Hinweise.
 
 Die Notice deckt aktuell folgende ausgelieferte Komponenten ab:
 
 - React, React DOM und Scheduler (MIT),
 - DOMPurify (für die Distribution wird die Alternative Apache-2.0 der dualen Lizenz Apache-2.0/MPL-2.0 gewählt) sowie die darin gebündelte Regenerator Runtime (MIT),
 - Lucide React (ISC, einschließlich der darin genannten Feather-Icons unter MIT),
+- Inter Variable (`@fontsource-variable/inter`, SIL OFL 1.1), lokal im Produktions-Build gebündelt (keine externen Google-Fonts-Abfragen),
 - das Vite-Modulepreload-Polyfill (MIT),
-- vite-plugin-pwa und die verwendeten Workbox-Module (MIT),
-- Bergamot Translator 0.4.9 (MPL 2.0) sowie die bei Bedarf geladenen Bergamot-Modelle (CC BY-SA 4.0),
-- Inter (SIL OFL 1.1), derzeit extern über Google Fonts eingebunden.
+- vite-plugin-pwa und die verwendeten Workbox-Module (MIT) sowie der von `workbox-build` in `sw.js` eingebettete AMD-Loader aus `@trickfilm400/rollup-plugin-off-main-thread` (Apache-2.0),
+- Bergamot Translator 0.4.9 / WASM `v0.4.5+4917c11` (MPL-2.0), die statisch in der WASM-Binärdatei enthaltenen Drittbibliotheken (Marian, `ssplit-cpp`, PCRE2, SentencePiece, `protobuf-lite`, `darts_clone`, `esaxx`, `intgemm`, `yaml-cpp`, `spdlog`, Emscripten; gesammelt in [`Bergamot-WASM-Third-Party-LICENSES.txt`](public/licenses/Bergamot-WASM-Third-Party-LICENSES.txt)) sowie die bei Bedarf geladenen Bergamot-Modelle (CC BY-SA 4.0).
 
-Bei Aktualisierungen von Abhängigkeiten müssen die Versionen in der Notice und die beigelegten Lizenztexte anhand von `package-lock.json` und den installierten Paketen überprüft werden; bei Bergamot zusätzlich anhand von `public/bergamot/NOTICE.txt`. Reine Build-Abhängigkeiten sind gesondert in der Notice erwähnt; bei ihrer separaten Weitergabe gelten ihre eigenen Lizenz- und Attribution-Pflichten. Wird Inter später selbst gehostet, muss die SIL OFL 1.1 einschließlich Copyright-Hinweis mit der Schrift verteilt werden.
+Bei Aktualisierungen von Abhängigkeiten müssen die Versionen in den Notices und die beigelegten Lizenztexte anhand von `package-lock.json` und den installierten Paketen überprüft werden; bei Bergamot zusätzlich anhand von `public/bergamot/NOTICE.txt`. Reine Build-Abhängigkeiten sind gesondert in der Notice erwähnt; bei ihrer separaten Weitergabe gelten ihre eigenen Lizenz- und Attribution-Pflichten.
+
 

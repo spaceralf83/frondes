@@ -1,11 +1,36 @@
+import { copyFileSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+function includeRootLicense(): Plugin {
+  const rootLicensePath = resolve(import.meta.dirname, 'LICENSE');
+
+  return {
+    name: 'include-root-license',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.url === '/LICENSE') {
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+          res.end(readFileSync(rootLicensePath, 'utf8'));
+          return;
+        }
+        next();
+      });
+    },
+    writeBundle(options) {
+      const outDir = options.dir ? resolve(options.dir) : resolve(import.meta.dirname, 'dist');
+      copyFileSync(rootLicensePath, resolve(outDir, 'LICENSE'));
+    },
+  };
+}
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
+    includeRootLicense(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
@@ -64,6 +89,12 @@ export default defineConfig({
           },
         ],
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [
+          /^\/LICENSE$/,
+          /^\/THIRD_PARTY_NOTICES\.(?:md|html)$/,
+          /^\/licenses\//,
+          /^\/bergamot\//,
+        ],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
