@@ -26,7 +26,6 @@ interface ThreadViewProps {
   knownAccounts: Account[];
   onBack: () => void;
   onReplySubmit: (payload: CreateStatusPayload) => Promise<CreateStatusResult>;
-  onReplyModal: (status: Status) => void;
   onToggleLike: (status: Status) => Promise<void>;
   onToggleBoost: (status: Status) => Promise<void>;
   onToggleBookmark: (status: Status) => Promise<void>;
@@ -71,7 +70,6 @@ export function ThreadView({
   knownAccounts,
   onBack,
   onReplySubmit,
-  onReplyModal,
   onToggleLike,
   onToggleBoost,
   onToggleBookmark,
@@ -384,6 +382,22 @@ export function ThreadView({
     }
   }, [ancestors, focalStatus.id]);
 
+  const pendingFocusComposerRef = useRef(false);
+
+  const focusInlineComposer = useCallback(() => {
+    const textarea = composerSlotRef.current?.querySelector('textarea');
+    if (!textarea) return;
+    textarea.focus({ preventScroll: true });
+    const end = textarea.value.length;
+    textarea.setSelectionRange(end, end);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingFocusComposerRef.current) return;
+    pendingFocusComposerRef.current = false;
+    focusInlineComposer();
+  }, [focalStatus.id, focusInlineComposer]);
+
   const handleOpenThreadPost = useCallback(
     (target: Status) => {
       if (target.id === threadStateRef.current.focalStatus.id) return;
@@ -391,6 +405,47 @@ export function ThreadView({
       onOpenThread(target);
     },
     [applyOptimisticFocus, onOpenThread],
+  );
+
+  const handleReplyInThread = useCallback(
+    (target: Status) => {
+      if (target.id === threadStateRef.current.focalStatus.id) {
+        const container = getScrollContainer(sectionRef.current);
+        const targetEl = statusNodesRef.current.get(target.id);
+        const composerEl = composerSlotRef.current;
+        if (targetEl && composerEl) {
+          const viewportRect = container?.getBoundingClientRect();
+          const viewportTop = viewportRect ? viewportRect.top : 0;
+          const viewportBottom = viewportRect ? viewportRect.bottom : window.innerHeight;
+          const stickyHeaderHeight =
+            headerRef.current?.getBoundingClientRect().height ?? 0;
+          const revealDelta = computeComposerRevealScrollDelta({
+            viewportTop,
+            viewportBottom,
+            stickyHeaderHeight,
+            focalTop: targetEl.getBoundingClientRect().top,
+            composerBottom: composerEl.getBoundingClientRect().bottom,
+          });
+          if (Math.abs(revealDelta) > 1) {
+            const prefersReducedMotion = window.matchMedia(
+              '(prefers-reduced-motion: reduce)',
+            ).matches;
+            const behavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
+            if (container) {
+              container.scrollBy({ top: revealDelta, behavior });
+            } else {
+              window.scrollBy({ top: revealDelta, behavior });
+            }
+          }
+        }
+        focusInlineComposer();
+        return;
+      }
+
+      pendingFocusComposerRef.current = true;
+      handleOpenThreadPost(target);
+    },
+    [focusInlineComposer, handleOpenThreadPost],
   );
 
   function updateLocalStatus(id: string, updater: (s: Status) => Status) {
@@ -452,7 +507,7 @@ export function ThreadView({
           <StatusCard
             status={st}
             currentUserId={currentUser.id}
-            onReply={onReplyModal}
+            onReply={handleReplyInThread}
             onToggleLike={handleLike}
             onToggleBoost={handleBoost}
             onToggleBookmark={handleBookmark}
@@ -473,7 +528,7 @@ export function ThreadView({
           status={focalStatus}
           currentUserId={currentUser.id}
           focal
-          onReply={onReplyModal}
+          onReply={handleReplyInThread}
           onToggleLike={handleLike}
           onToggleBoost={handleBoost}
           onToggleBookmark={handleBookmark}
@@ -531,7 +586,7 @@ export function ThreadView({
             <StatusCard
               status={reply}
               currentUserId={currentUser.id}
-              onReply={onReplyModal}
+              onReply={handleReplyInThread}
               onToggleLike={handleLike}
               onToggleBoost={handleBoost}
               onToggleBookmark={handleBookmark}
