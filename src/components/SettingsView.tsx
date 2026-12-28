@@ -23,7 +23,19 @@ import {
 } from '../utils/trendInstances';
 import { PushNotificationSettings } from './PushNotificationSettings';
 
-export type ThemeMode = 'dark' | 'dim' | 'light';
+export type ThemeMode = 'dark' | 'dim' | 'light' | 'googly' | 'googly-light';
+
+export const THEME_OPTIONS: ReadonlyArray<{ mode: ThemeMode; label: string }> = [
+  { mode: 'dark', label: 'Schwarz' },
+  { mode: 'dim', label: 'Dim' },
+  { mode: 'light', label: 'Hell' },
+  { mode: 'googly', label: 'Googly' },
+  { mode: 'googly-light', label: 'Googly light' },
+];
+
+export function isThemeMode(value: string | null): value is ThemeMode {
+  return THEME_OPTIONS.some((option) => option.mode === value);
+}
 
 interface SettingsViewProps {
   client: FediverseClient;
@@ -208,7 +220,7 @@ export function SettingsView({
               <span>Wähle das Erscheinungsbild von nit-x.</span>
             </div>
             <div className="theme-switcher" role="group" aria-label="Farbschema">
-              {(['dark', 'dim', 'light'] as ThemeMode[]).map((mode) => (
+              {THEME_OPTIONS.map(({ mode, label }) => (
                 <button
                   key={mode}
                   type="button"
@@ -216,7 +228,7 @@ export function SettingsView({
                   aria-pressed={theme === mode}
                   onClick={() => onThemeChange(mode)}
                 >
-                  {mode === 'dark' ? 'Schwarz' : mode === 'dim' ? 'Dim' : 'Hell'}
+                  {label}
                 </button>
               ))}
             </div>

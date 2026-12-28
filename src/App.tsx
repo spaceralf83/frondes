@@ -41,7 +41,7 @@ import { PwaUpdateModal } from './components/PwaUpdateModal';
 import { RightSidebar } from './components/RightSidebar';
 import { ScheduledStatusesView } from './components/ScheduledStatusesView';
 import { SearchView } from './components/SearchView';
-import { SettingsView, type ThemeMode } from './components/SettingsView';
+import { isThemeMode, SettingsView, type ThemeMode } from './components/SettingsView';
 import { ThreadView } from './components/ThreadView';
 import { TrendingView } from './components/TrendingView';
 import type {
@@ -142,7 +142,7 @@ function patchStatusInList(
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    return saved === 'light' || saved === 'dim' || saved === 'dark' ? saved : 'dark';
+    return isThemeMode(saved) ? saved : 'dark';
   });
 
   const [sessionStore, setSessionStore] = useState<SessionStore>(() => loadSessionStore());
@@ -279,7 +279,15 @@ export function App() {
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
       const color =
-        theme === 'dark' ? '#000000' : theme === 'dim' ? '#15202b' : '#ffffff';
+        theme === 'dark'
+          ? '#000000'
+          : theme === 'dim'
+            ? '#15202b'
+            : theme === 'googly'
+              ? '#f0f4f9'
+              : theme === 'googly-light'
+                ? '#f8fafd'
+                : '#ffffff';
       metaTheme.setAttribute('content', color);
     }
   }, [theme]);
