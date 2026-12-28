@@ -666,6 +666,26 @@ select {
 /* ===========================
    Composer
    =========================== */
+.thread-status-item {
+  position: relative;
+}
+
+.thread-composer-slot {
+  position: relative;
+  background: var(--bg-primary);
+}
+
+.thread-composer-slot.is-moving {
+  z-index: 6;
+  will-change: transform;
+  border-top: 1px solid var(--border-color);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+[data-theme='light'] .thread-composer-slot.is-moving {
+  box-shadow: 0 8px 24px rgba(15, 20, 25, 0.14);
+}
+
 .composer {
   display: flex;
   gap: 12px;
@@ -3655,6 +3675,10 @@ select {
     left: 16px;
     transform: none;
     text-align: center;
+  }
+
+  .app-shell.is-thread-view .toast {
+    right: 16px;
   }
 
   .update-banner {

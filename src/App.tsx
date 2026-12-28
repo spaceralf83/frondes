@@ -310,7 +310,11 @@ export function App() {
         windowY: window.scrollY,
         centerTop: centerColumnRef.current?.scrollTop ?? 0,
       });
-      pendingScrollRef.current = 'top';
+      if (currentRoute.view === 'thread' && next.view === 'thread') {
+        pendingScrollRef.current = null;
+      } else {
+        pendingScrollRef.current = 'top';
+      }
       setRouteStack((prev) => [...prev, next]);
     },
     [currentRoute],
@@ -319,11 +323,15 @@ export function App() {
   const goBack = useCallback(() => {
     const previousRoute =
       routeStack.length > 1 ? routeStack[routeStack.length - 2] : null;
-    pendingScrollRef.current = previousRoute
-      ? scrollPositionsRef.current.get(previousRoute) ?? 'top'
-      : 'top';
+    if (currentRoute.view === 'thread' && previousRoute?.view === 'thread') {
+      pendingScrollRef.current = null;
+    } else {
+      pendingScrollRef.current = previousRoute
+        ? scrollPositionsRef.current.get(previousRoute) ?? 'top'
+        : 'top';
+    }
     setRouteStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : [{ view: 'home' }]));
-  }, [routeStack]);
+  }, [currentRoute.view, routeStack]);
 
   // Data loaders
   const loadHomeTimeline = useCallback(async () => {
@@ -1165,8 +1173,10 @@ export function App() {
   const currentUser = session.account;
   const maxCharacters = instanceInfo?.maxCharacters || 500;
 
+  const showMobileFab = currentRoute.view !== 'thread';
+
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${!showMobileFab ? 'is-thread-view' : ''}`}>
       {/* Left Sidebar (Desktop & Tablet) */}
       <aside className="left-sidebar" aria-label="Hauptnavigation">
         <div className="left-sidebar-top">
@@ -1700,14 +1710,16 @@ export function App() {
       </nav>
 
       {/* Mobile Floating Compose Button */}
-      <button
-        type="button"
-        className="mobile-fab"
-        onClick={openNewCompose}
-        aria-label="Neuen Beitrag verfassen"
-      >
-        <Feather size={22} />
-      </button>
+      {showMobileFab && (
+        <button
+          type="button"
+          className="mobile-fab"
+          onClick={openNewCompose}
+          aria-label="Neuen Beitrag verfassen"
+        >
+          <Feather size={22} />
+        </button>
+      )}
 
       {/* Compose / Reply / Edit Modal */}
       {composeModalOpen && (
