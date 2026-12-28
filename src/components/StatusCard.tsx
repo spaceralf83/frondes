@@ -34,20 +34,22 @@ import { MediaModal } from './MediaModal';
 interface StatusCardProps {
   status: Status;
   sourceServer?: string;
+  resolving?: boolean;
   currentUserId: string;
   focal?: boolean;
-  onReply: (status: Status) => void;
+  onReply: (status: Status) => void | Promise<void>;
   onToggleLike: (status: Status) => Promise<void>;
   onToggleBoost: (status: Status) => Promise<void>;
   onToggleBookmark?: (status: Status) => Promise<void>;
   onDelete?: (status: Status) => Promise<void>;
-  onOpenThread: (status: Status) => void;
-  onSelectAccount: (account: Account) => void;
+  onOpenThread: (status: Status) => void | Promise<void>;
+  onSelectAccount: (account: Account) => void | Promise<void>;
 }
 
 export function StatusCard({
   status,
   sourceServer,
+  resolving = false,
   currentUserId,
   focal = false,
   onReply,
@@ -61,6 +63,7 @@ export function StatusCard({
   const isReblog = Boolean(status.reblog);
   const target = status.reblog || status;
   const [cwExpanded, setCwExpanded] = useState(false);
+  const [replying, setReplying] = useState(false);
   const [liking, setLiking] = useState(false);
   const [boosting, setBoosting] = useState(false);
   const [bookmarking, setBookmarking] = useState(false);
@@ -110,29 +113,18 @@ export function StatusCard({
   const visualMedia = target.media_attachments.filter((m) => m.type !== 'audio');
   const audioMedia = target.media_attachments.filter((m) => m.type === 'audio');
 
-  function openExternal(url: string | null | undefined) {
-    if (url) window.open(url, '_blank', 'noopener,noreferrer');
-  }
-
   function handleCardClick(e: React.MouseEvent) {
-    if (focal) return;
+    if (focal || resolving) return;
     // Ignore clicks on interactive elements or links inside post content
     const el = e.target as HTMLElement;
     if (el.closest('a, button, video, audio')) return;
-    if (sourceServer) {
-      openExternal(target.url || target.uri);
-      return;
-    }
-    onOpenThread(target);
+    void onOpenThread(target);
   }
 
   function openAccount(e: React.MouseEvent, account: Account) {
     e.stopPropagation();
-    if (sourceServer) {
-      openExternal(account.url);
-      return;
-    }
-    onSelectAccount(account);
+    if (resolving) return;
+    void onSelectAccount(account);
   }
 
   function handleAccountClick(e: React.MouseEvent) {
@@ -175,9 +167,20 @@ export function StatusCard({
     }
   }
 
+  async function handleReply(e: React.MouseEvent) {
+    e.stopPropagation();
+    if (replying || resolving) return;
+    setReplying(true);
+    try {
+      await onReply(target);
+    } finally {
+      setReplying(false);
+    }
+  }
+
   async function handleLike(e: React.MouseEvent) {
     e.stopPropagation();
-    if (liking) return;
+    if (liking || resolving) return;
     setLiking(true);
     try {
       await onToggleLike(target);
@@ -188,7 +191,7 @@ export function StatusCard({
 
   async function handleBoost(e: React.MouseEvent) {
     e.stopPropagation();
-    if (boosting) return;
+    if (boosting || resolving) return;
     setBoosting(true);
     try {
       await onToggleBoost(target);
@@ -199,7 +202,7 @@ export function StatusCard({
 
   async function handleBookmark(e: React.MouseEvent) {
     e.stopPropagation();
-    if (bookmarking || !onToggleBookmark) return;
+    if (bookmarking || resolving || !onToggleBookmark) return;
     setBookmarking(true);
     try {
       await onToggleBookmark(target);
@@ -212,11 +215,18 @@ export function StatusCard({
     <article
       className={`status-card ${focal ? 'focal' : ''}`}
       onClick={handleCardClick}
+      aria-busy={resolving || undefined}
     >
       {sourceServer && (
         <div className="status-context-banner external-source-banner">
           <ExternalLink size={14} aria-hidden="true" />
           <span>von Server {sourceServer}</span>
+          {resolving && (
+            <span className="external-resolving-indicator" role="status">
+              <span className="spinner spinner-inline" aria-hidden="true" />
+              <span>Lade über deine Instanz…</span>
+            </span>
+          )}
         </div>
       )}
 
@@ -440,74 +450,51 @@ export function StatusCard({
           )}
 
           <div className="status-actions">
-            {sourceServer ? (
-              <span className="action-btn external-action">
-                <MessageCircle size={18} />
-                <span>{formatCount(target.replies_count)}</span>
-              </span>
-            ) : (
-              <button
-                type="button"
-                className="action-btn reply"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onReply(target);
-                }}
-                aria-label="Antworten"
-                title="Antworten"
-              >
-                <MessageCircle size={18} />
-                <span>{formatCount(target.replies_count)}</span>
-              </button>
-            )}
+            <button
+              type="button"
+              className="action-btn reply"
+              onClick={handleReply}
+              disabled={replying || resolving}
+              aria-label="Antworten"
+              title="Antworten"
+            >
+              <MessageCircle size={18} />
+              <span>{formatCount(target.replies_count)}</span>
+            </button>
 
-            {sourceServer ? (
-              <span className="action-btn external-action">
-                <Repeat2 size={19} />
-                <span>{formatCount(target.reblogs_count)}</span>
-              </span>
-            ) : (
-              <button
-                type="button"
-                className={`action-btn boost ${target.reblogged ? 'active' : ''}`}
-                onClick={handleBoost}
-                disabled={boosting || target.visibility === 'direct'}
-                aria-label={target.reblogged ? 'Boost entfernen' : 'Boosten'}
-                title={target.reblogged ? 'Boost entfernen' : 'Boosten'}
-              >
-                <Repeat2 size={19} />
-                <span>{formatCount(target.reblogs_count)}</span>
-              </button>
-            )}
+            <button
+              type="button"
+              className={`action-btn boost ${target.reblogged ? 'active' : ''}`}
+              onClick={handleBoost}
+              disabled={boosting || resolving || target.visibility === 'direct'}
+              aria-label={target.reblogged ? 'Boost entfernen' : 'Boosten'}
+              title={target.reblogged ? 'Boost entfernen' : 'Boosten'}
+            >
+              <Repeat2 size={19} />
+              <span>{formatCount(target.reblogs_count)}</span>
+            </button>
 
-            {sourceServer ? (
-              <span className="action-btn external-action">
-                <Heart size={18} />
-                <span>{formatCount(target.favourites_count)}</span>
-              </span>
-            ) : (
-              <button
-                type="button"
-                className={`action-btn like ${target.favourited ? 'active' : ''}`}
-                onClick={handleLike}
-                disabled={liking}
-                aria-label={target.favourited ? 'Like entfernen' : 'Liken'}
-                title={target.favourited ? 'Like entfernen' : 'Liken'}
-              >
-                <Heart
-                  size={18}
-                  fill={target.favourited ? 'currentColor' : 'none'}
-                />
-                <span>{formatCount(target.favourites_count)}</span>
-              </button>
-            )}
+            <button
+              type="button"
+              className={`action-btn like ${target.favourited ? 'active' : ''}`}
+              onClick={handleLike}
+              disabled={liking || resolving}
+              aria-label={target.favourited ? 'Like entfernen' : 'Liken'}
+              title={target.favourited ? 'Like entfernen' : 'Liken'}
+            >
+              <Heart
+                size={18}
+                fill={target.favourited ? 'currentColor' : 'none'}
+              />
+              <span>{formatCount(target.favourites_count)}</span>
+            </button>
 
-            {!sourceServer && onToggleBookmark && (
+            {onToggleBookmark && (
               <button
                 type="button"
                 className={`action-btn bookmark ${target.bookmarked ? 'active' : ''}`}
                 onClick={handleBookmark}
-                disabled={bookmarking}
+                disabled={bookmarking || resolving}
                 aria-label={
                   target.bookmarked ? 'Lesezeichen entfernen' : 'Als Lesezeichen speichern'
                 }
