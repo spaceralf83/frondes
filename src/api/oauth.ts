@@ -1,6 +1,14 @@
 import type { Account, AuthSession, OAuthAppRegistration } from '../types/mastodon';
+import {
+  getActiveSession,
+  getSessionKey,
+  loadSessionStore,
+  removeSessionFromStore,
+  saveSessionStore,
+  type SessionStore,
+  upsertSessionInStore,
+} from '../utils/sessions.ts';
 
-const SESSION_STORAGE_KEY = 'nitx_auth_session_v1';
 const PENDING_OAUTH_KEY = 'nitx_pending_oauth_v1';
 const APP_CACHE_KEY = 'nitx_oauth_apps_v1';
 const OAUTH_SCOPES = 'read write follow';
@@ -334,26 +342,23 @@ export async function exchangeCodeForSession(
 }
 
 export function loadSession(): AuthSession | null {
-  try {
-    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as AuthSession;
-  } catch {
-    return null;
-  }
+  return getActiveSession(loadSessionStore());
 }
 
-export function saveSession(session: AuthSession): void {
-  localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+export function saveSession(session: AuthSession): SessionStore {
+  const next = upsertSessionInStore(loadSessionStore(), session, { activate: true });
+  saveSessionStore(next);
+  return next;
 }
 
 export function clearSession(): void {
-  localStorage.removeItem(SESSION_STORAGE_KEY);
+  saveSessionStore({ sessions: [], activeKey: null });
 }
 
-export async function revokeSession(session: AuthSession): Promise<void> {
-  clearSession();
-  if (session.isDemo) return;
+export async function revokeSession(session: AuthSession): Promise<SessionStore> {
+  const next = removeSessionFromStore(loadSessionStore(), getSessionKey(session));
+  saveSessionStore(next);
+  if (session.isDemo) return next;
   try {
     const form = new URLSearchParams({
       client_id: session.clientId,
@@ -370,4 +375,5 @@ export async function revokeSession(session: AuthSession): Promise<void> {
   } catch {
     // Best-effort revoke
   }
+  return next;
 }

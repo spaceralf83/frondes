@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   CalendarClock,
@@ -34,6 +34,7 @@ interface ScheduledStatusesViewProps {
   loadingMore: boolean;
   hasMore: boolean;
   error: string | null;
+  headerLeftSlot?: ReactNode;
   onRefresh: () => void;
   onLoadMore: () => void;
   onEdit: (status: ScheduledStatus) => void;
@@ -48,6 +49,7 @@ export function ScheduledStatusesView({
   loadingMore,
   hasMore,
   error,
+  headerLeftSlot,
   onRefresh,
   onLoadMore,
   onEdit,
@@ -122,6 +124,7 @@ export function ScheduledStatusesView({
       <header className="sticky-header">
         <div className="header-bar">
           <div className="header-left">
+            {headerLeftSlot}
             <h1 className="header-title">Geplante Beiträge</h1>
             {statuses.length > 0 && (
               <span className="header-subtitle">{statuses.length}</span>

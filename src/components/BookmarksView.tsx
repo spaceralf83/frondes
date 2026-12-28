@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import type { Account, Status } from '../types/mastodon';
 import { StatusCard } from './StatusCard';
@@ -9,6 +10,7 @@ interface BookmarksViewProps {
   loadingMore: boolean;
   hasMore: boolean;
   error: string | null;
+  headerLeftSlot?: ReactNode;
   onRefresh: () => void;
   onLoadMore: () => void;
   onReply: (status: Status) => void;
@@ -28,6 +30,7 @@ export function BookmarksView({
   loadingMore,
   hasMore,
   error,
+  headerLeftSlot,
   onRefresh,
   onLoadMore,
   onReply,
@@ -44,6 +47,7 @@ export function BookmarksView({
       <header className="sticky-header">
         <div className="header-bar">
           <div className="header-left">
+            {headerLeftSlot}
             <h1 className="header-title">Lesezeichen</h1>
           </div>
           <button
