@@ -316,7 +316,15 @@ export function StatusCard({
                   </button>
                   {showingTranslation && (
                     <span className="status-translation-meta">
-                      Lokal übersetzt aus {getLanguageName(sourceLanguage)}
+                      Lokal übersetzt aus {getLanguageName(sourceLanguage)} mit{' '}
+                      <a
+                        href="/bergamot/NOTICE.txt"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        Bergamot
+                      </a>
                     </span>
                   )}
                   {translationError && (

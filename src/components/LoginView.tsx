@@ -220,6 +220,16 @@ export function LoginView({
             </button>
           </>
         )}
+
+        <footer className="login-legal-footer" aria-label="Lizenzen und rechtliche Hinweise">
+          <a href="/LICENSE" target="_blank" rel="noopener noreferrer">
+            MIT-Lizenz
+          </a>
+          <span aria-hidden="true">·</span>
+          <a href="/THIRD_PARTY_NOTICES.html" target="_blank" rel="noopener noreferrer">
+            Lizenzen &amp; Drittkomponenten
+          </a>
+        </footer>
       </section>
     </main>
   );

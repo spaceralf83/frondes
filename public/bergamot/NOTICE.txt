@@ -1,11 +1,29 @@
-Bergamot Translator 0.4.9
+Bergamot Translator 0.4.9 (WASM engine v0.4.5+4917c11)
 
 The engine files in this directory are unmodified copies from the official
 @browsermt/bergamot-translator 0.4.9 npm package.
 Project and source code: https://github.com/browsermt/bergamot-translator
+Compiled WASM source commit: https://github.com/browsermt/bergamot-translator/tree/4917c11
 Package: https://www.npmjs.com/package/@browsermt/bergamot-translator/v/0.4.9
 License: Mozilla Public License 2.0; see LICENSE in this directory and
 ../licenses/Bergamot-MPL-2.0.txt.
+
+Statically linked third-party libraries in worker/bergamot-translator-worker.wasm
+and worker/bergamot-translator-worker.js include:
+- Marian (marian-dev) — MIT
+- ssplit-cpp (C++ library code only; LGPL-2.1 nonbreaking_prefixes files are NOT
+  included or compiled into the binary) — Apache-2.0
+- PCRE2 — BSD-3-Clause WITH PCRE2-exception
+- SentencePiece — Apache-2.0
+- Protocol Buffers (protobuf-lite, bundled in SentencePiece) — BSD-3-Clause
+- darts_clone & esaxx (bundled in SentencePiece) — BSD-3-Clause & MIT
+- intgemm — MIT
+- yaml-cpp — MIT
+- spdlog — MIT
+- Emscripten Runtime — MIT / University of Illinois/NCSA Open Source License
+
+Full copyright notices and license texts for these statically linked components
+are provided in ../licenses/Bergamot-WASM-Third-Party-LICENSES.txt.
 
 The registry.json file is the official registry from:
 https://bergamot.s3.amazonaws.com/models/index.json

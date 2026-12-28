@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import {
   Download,
+  ExternalLink,
+  FileText,
   Palette,
   Plus,
   Trash2,
@@ -232,6 +234,62 @@ export function SettingsView({
             scopes={scopes}
             onReauthenticate={onReauthenticate}
           />
+        </section>
+
+        <section className="settings-section" aria-labelledby="settings-licenses">
+          <h2 id="settings-licenses" className="settings-section-title">
+            Lizenzen &amp; Hinweise
+          </h2>
+          <a
+            className="settings-row settings-link-row"
+            href="/THIRD_PARTY_NOTICES.html"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span className="settings-row-icon" aria-hidden="true">
+              <FileText size={20} />
+            </span>
+            <div className="settings-row-copy">
+              <strong>Drittkomponenten &amp; Lizenzen</strong>
+              <span>
+                Übersicht aller enthaltenen Open-Source-Bibliotheken, Schriftarten und
+                Lizenztexte.
+              </span>
+            </div>
+            <ExternalLink size={16} className="settings-link-icon" aria-hidden="true" />
+          </a>
+          <a
+            className="settings-row settings-link-row"
+            href="/LICENSE"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span className="settings-row-icon" aria-hidden="true">
+              <FileText size={20} />
+            </span>
+            <div className="settings-row-copy">
+              <strong>nit-x Lizenz (MIT)</strong>
+              <span>Vollständiger Lizenztext von nit-x.</span>
+            </div>
+            <ExternalLink size={16} className="settings-link-icon" aria-hidden="true" />
+          </a>
+          <a
+            className="settings-row settings-link-row"
+            href="/bergamot/NOTICE.txt"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span className="settings-row-icon" aria-hidden="true">
+              <FileText size={20} />
+            </span>
+            <div className="settings-row-copy">
+              <strong>Bergamot-Übersetzung &amp; Sprachmodelle</strong>
+              <span>
+                MPL-2.0-Quellcodehinweise, statisch gelinkte Bibliotheken und CC-BY-SA-4.0-Attribution.
+              </span>
+            </div>
+            <ExternalLink size={16} className="settings-link-icon" aria-hidden="true" />
+          </a>
         </section>
       </div>
     </section>

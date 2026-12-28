@@ -119,8 +119,8 @@ body {
   padding: 0;
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
-    sans-serif;
+  font-family: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    Helvetica, Arial, sans-serif;
   font-size: 15px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
@@ -1329,6 +1329,16 @@ select {
   font-size: 12px;
 }
 
+.status-translation-meta a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.status-translation-meta a:hover {
+  color: var(--text-primary);
+}
+
 .status-translation-error {
   flex-basis: 100%;
   color: var(--danger);
@@ -2466,6 +2476,25 @@ select {
   background: var(--bg-hover);
 }
 
+.login-legal-footer {
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.login-legal-footer a {
+  color: var(--text-secondary);
+}
+
+.login-legal-footer a:hover {
+  color: var(--text-primary);
+}
+
 .instance-chips {
   display: flex;
   flex-wrap: wrap;
@@ -3098,6 +3127,22 @@ select {
 
 .settings-section .push-settings.active {
   background: var(--accent-soft);
+}
+
+.settings-link-row {
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.settings-link-row:hover {
+  background: var(--bg-hover);
+  text-decoration: none;
+}
+
+.settings-link-icon {
+  flex-shrink: 0;
+  color: var(--text-secondary);
 }
 
 @media (max-width: 640px) {

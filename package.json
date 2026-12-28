@@ -1,6 +1,7 @@
 {
   "name": "nit-x",
   "private": true,
+  "license": "MIT",
   "version": "0.0.0",
   "type": "module",
   "scripts": {
@@ -11,6 +12,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
     "dompurify": "^3.5.2",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
