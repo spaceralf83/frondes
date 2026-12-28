@@ -1364,6 +1364,7 @@ export function App() {
             onToggleBookmark={handleToggleBookmark}
             onOpenThread={(st) => pushRoute({ view: 'thread', status: st })}
             onSelectAccount={(acc) => pushRoute({ view: 'profile', account: acc })}
+            onShowToast={showToast}
           />
         )}
 

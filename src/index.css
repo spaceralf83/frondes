@@ -3404,8 +3404,19 @@ select {
   color: var(--accent);
 }
 
-.external-action {
-  cursor: default;
+.external-resolving-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.spinner-inline {
+  width: 12px;
+  height: 12px;
+  border-width: 2px;
 }
 
 .search-loading {
