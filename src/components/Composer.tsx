@@ -10,7 +10,17 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
-import { AlertTriangle, AtSign, Film, Hash, ImagePlus, Music, Send, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  AtSign,
+  CalendarClock,
+  Film,
+  Hash,
+  ImagePlus,
+  Music,
+  Send,
+  X,
+} from 'lucide-react';
 import type { FediverseClient } from '../api/client';
 import type {
   Account,
@@ -32,6 +42,15 @@ import {
   type ActiveMentionToken,
   type RankedMentionAccount,
 } from '../utils/mentions';
+import {
+  formatScheduledCountdown,
+  formatScheduledDateTime,
+  getDefaultScheduledDate,
+  getMinScheduledDate,
+  getTomorrowMorningDate,
+  toLocalDateTimeInputValue,
+  validateScheduledAt,
+} from '../utils/scheduledStatuses';
 
 const MAX_ATTACHMENTS = 4;
 const MAX_ALT_TEXT_LENGTH = 1500;
@@ -89,6 +108,8 @@ export function Composer({
   const [visibility, setVisibility] = useState<StatusVisibility>(
     replyTo?.visibility || 'public',
   );
+  const [showSchedule, setShowSchedule] = useState(false);
+  const [scheduledInput, setScheduledInput] = useState('');
   const [attachments, setAttachments] = useState<DraftAttachment[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingMedia, setUploadingMedia] = useState(false);
@@ -498,8 +519,42 @@ export function Composer({
     });
   }
 
+  const scheduleValidation = showSchedule ? validateScheduledAt(scheduledInput) : null;
+  const minScheduledInput = showSchedule ? toLocalDateTimeInputValue(getMinScheduledDate()) : '';
+
+  function handleToggleSchedule() {
+    setShowSchedule((prev) => {
+      const next = !prev;
+      if (next && !scheduledInput) {
+        setScheduledInput(toLocalDateTimeInputValue(getDefaultScheduledDate()));
+      }
+      if (!next) {
+        setScheduledInput('');
+      }
+      return next;
+    });
+    setError(null);
+  }
+
+  function applySchedulePreset(date: Date) {
+    setShowSchedule(true);
+    setScheduledInput(toLocalDateTimeInputValue(date));
+    setError(null);
+  }
+
   async function submitPost() {
     if (isEmpty || isOver || submitting) return;
+
+    let scheduledAtIso: string | undefined;
+    if (showSchedule) {
+      const liveValidation = validateScheduledAt(scheduledInput);
+      if (!liveValidation.valid) {
+        setError(liveValidation.error);
+        return;
+      }
+      scheduledAtIso = liveValidation.isoString;
+    }
+
     setSubmitting(true);
     setError(null);
     try {
@@ -528,6 +583,7 @@ export function Composer({
         spoiler_text: showCw && spoilerText.trim() ? spoilerText.trim() : undefined,
         sensitive: showCw && spoilerText.trim().length > 0,
         media_ids: mediaIds,
+        scheduled_at: scheduledAtIso,
       });
 
       for (const item of attachments) {
@@ -539,6 +595,8 @@ export function Composer({
       setRemoteTags([]);
       setRemoteAccounts([]);
       setDismissedTokenKey(null);
+      setShowSchedule(false);
+      setScheduledInput('');
       if (!replyTo) {
         setSpoilerText('');
         setShowCw(false);
@@ -854,6 +912,84 @@ export function Composer({
           </div>
         )}
 
+        {showSchedule && (
+          <div className="composer-schedule-panel" aria-label="Zeitgesteuerte Veröffentlichung">
+            <div className="composer-schedule-header">
+              <span className="composer-schedule-title">
+                <CalendarClock size={15} />
+                <span>Veröffentlichung planen</span>
+              </span>
+              <button
+                type="button"
+                className="composer-attachment-remove"
+                onClick={handleToggleSchedule}
+                disabled={submitting}
+                aria-label="Zeitplanung entfernen"
+                title="Zeitplanung entfernen"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div className="composer-schedule-controls">
+              <input
+                type="datetime-local"
+                className="composer-schedule-input"
+                value={scheduledInput}
+                min={minScheduledInput}
+                onChange={(e) => {
+                  setScheduledInput(e.target.value);
+                  setError(null);
+                }}
+                disabled={submitting}
+                aria-label="Veröffentlichungszeitpunkt"
+              />
+              <div className="composer-schedule-presets">
+                <button
+                  type="button"
+                  className="composer-schedule-preset-btn"
+                  onClick={() => applySchedulePreset(new Date(Date.now() + 15 * 60_000))}
+                  disabled={submitting}
+                >
+                  +15 Min.
+                </button>
+                <button
+                  type="button"
+                  className="composer-schedule-preset-btn"
+                  onClick={() => applySchedulePreset(new Date(Date.now() + 60 * 60_000))}
+                  disabled={submitting}
+                >
+                  +1 Std.
+                </button>
+                <button
+                  type="button"
+                  className="composer-schedule-preset-btn"
+                  onClick={() => applySchedulePreset(getTomorrowMorningDate())}
+                  disabled={submitting}
+                >
+                  Morgen 09:00
+                </button>
+              </div>
+            </div>
+
+            {scheduleValidation && (
+              <div
+                className={`composer-schedule-hint ${scheduleValidation.valid ? '' : 'is-error'}`}
+                role={scheduleValidation.valid ? undefined : 'alert'}
+              >
+                {scheduleValidation.valid ? (
+                  <>
+                    Geplant für <strong>{formatScheduledDateTime(scheduleValidation.isoString)}</strong>{' '}
+                    ({formatScheduledCountdown(scheduleValidation.isoString)})
+                  </>
+                ) : (
+                  scheduleValidation.error
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {error && (
           <div className="alert-box alert-error" role="alert">
             {error}
@@ -901,6 +1037,19 @@ export function Composer({
               <span>CW</span>
             </button>
 
+            <button
+              type="button"
+              className={`composer-tool-btn ${showSchedule ? 'active' : ''}`}
+              onClick={handleToggleSchedule}
+              disabled={submitting}
+              title="Beitrag für später planen"
+              aria-label="Zeitgesteuert veröffentlichen"
+              aria-pressed={showSchedule}
+            >
+              <CalendarClock size={15} />
+              <span>Planen</span>
+            </button>
+
             <select
               className="visibility-select"
               value={visibility}
@@ -925,12 +1074,22 @@ export function Composer({
             <button
               type="submit"
               className="btn-primary"
-              disabled={isEmpty || isOver || submitting}
+              disabled={
+                isEmpty ||
+                isOver ||
+                submitting ||
+                Boolean(showSchedule && scheduleValidation && !scheduleValidation.valid)
+              }
             >
               {submitting ? (
                 <>
                   <span className="spinner" style={{ width: 15, height: 15, borderWidth: 2 }} />
                   {uploadingMedia && <span>Lädt hoch…</span>}
+                </>
+              ) : showSchedule ? (
+                <>
+                  <CalendarClock size={14} />
+                  <span>{replyTo ? 'Antwort planen' : 'Planen'}</span>
                 </>
               ) : (
                 <>

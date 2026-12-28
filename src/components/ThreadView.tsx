@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import type { FediverseClient } from '../api/client';
-import type { Account, CreateStatusPayload, Status, StatusTag } from '../types/mastodon';
+import type {
+  Account,
+  CreateStatusPayload,
+  CreateStatusResult,
+  Status,
+  StatusTag,
+} from '../types/mastodon';
 import { extractKnownAccounts } from '../utils/mentions';
+import { isScheduledStatus } from '../utils/scheduledStatuses';
 import { Composer } from './Composer';
 import { StatusCard } from './StatusCard';
 
@@ -14,7 +21,7 @@ interface ThreadViewProps {
   knownHashtags: StatusTag[];
   knownAccounts: Account[];
   onBack: () => void;
-  onReplySubmit: (payload: CreateStatusPayload) => Promise<Status>;
+  onReplySubmit: (payload: CreateStatusPayload) => Promise<CreateStatusResult>;
   onReplyModal: (status: Status) => void;
   onToggleLike: (status: Status) => Promise<void>;
   onToggleBoost: (status: Status) => Promise<void>;
@@ -179,11 +186,13 @@ export function ThreadView({
         submitLabel="Antworten"
         onSubmit={async (payload) => {
           const created = await onReplySubmit(payload);
-          setDescendants((prev) => [...prev, created]);
-          setFocalStatus((prev) => ({
-            ...prev,
-            replies_count: prev.replies_count + 1,
-          }));
+          if (!isScheduledStatus(created)) {
+            setDescendants((prev) => [...prev, created]);
+            setFocalStatus((prev) => ({
+              ...prev,
+              replies_count: prev.replies_count + 1,
+            }));
+          }
         }}
       />
 

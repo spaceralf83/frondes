@@ -179,7 +179,29 @@ export interface CreateStatusPayload {
   spoiler_text?: string;
   sensitive?: boolean;
   media_ids?: string[];
+  scheduled_at?: string;
 }
+
+export interface ScheduledStatusParams {
+  text: string;
+  media_ids?: string[] | null;
+  sensitive?: boolean | null;
+  spoiler_text?: string | null;
+  visibility?: StatusVisibility | null;
+  in_reply_to_id?: string | null;
+  language?: string | null;
+  scheduled_at?: string | null;
+  idempotency?: string | null;
+}
+
+export interface ScheduledStatus {
+  id: string;
+  scheduled_at: string;
+  params: ScheduledStatusParams;
+  media_attachments: MediaAttachment[];
+}
+
+export type CreateStatusResult = Status | ScheduledStatus;
 
 export interface UpdateProfilePayload {
   display_name?: string;
