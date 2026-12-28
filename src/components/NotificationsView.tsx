@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   AtSign,
   Bell,
@@ -24,6 +24,7 @@ interface NotificationsViewProps {
   loadingMore: boolean;
   hasMore: boolean;
   error: string | null;
+  headerLeftSlot?: ReactNode;
   onRefresh: () => void;
   onLoadMore: () => void;
   onReply: (status: Status) => void;
@@ -41,6 +42,7 @@ export function NotificationsView({
   loadingMore,
   hasMore,
   error,
+  headerLeftSlot,
   onRefresh,
   onLoadMore,
   onReply,
@@ -115,6 +117,7 @@ export function NotificationsView({
       <header className="sticky-header">
         <div className="header-bar">
           <div className="header-left">
+            {headerLeftSlot}
             <h1 className="header-title">Mitteilungen</h1>
           </div>
           <button

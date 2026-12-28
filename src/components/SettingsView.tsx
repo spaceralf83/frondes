@@ -1,14 +1,21 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import {
+  Check,
   Download,
   ExternalLink,
   FileText,
+  LogOut,
   Palette,
   Plus,
   Trash2,
   TrendingUp,
+  UserPlus,
+  Users,
 } from 'lucide-react';
 import type { FediverseClient } from '../api/client';
+import type { AuthSession } from '../types/mastodon';
+import { getDisplayName } from '../utils/format';
+import { getQualifiedHandle, getSessionKey } from '../utils/sessions';
 import {
   addTrendInstance,
   getTrendInstanceHost,
@@ -20,6 +27,12 @@ export type ThemeMode = 'dark' | 'dim' | 'light';
 
 interface SettingsViewProps {
   client: FediverseClient;
+  sessions: AuthSession[];
+  activeSessionKey: string | null;
+  onSwitchAccount: (key: string) => void;
+  onAddAccount: () => void;
+  onLogoutAccount: (key: string) => void;
+  headerLeftSlot?: ReactNode;
   vapidPublicKey?: string;
   scopes?: string;
   onReauthenticate: () => void;
@@ -35,6 +48,12 @@ interface SettingsViewProps {
 
 export function SettingsView({
   client,
+  sessions,
+  activeSessionKey,
+  onSwitchAccount,
+  onAddAccount,
+  onLogoutAccount,
+  headerLeftSlot,
   vapidPublicKey,
   scopes,
   onReauthenticate,
@@ -85,12 +104,97 @@ export function SettingsView({
       <header className="sticky-header">
         <div className="header-bar">
           <div className="header-left">
+            {headerLeftSlot}
             <h1 className="header-title">Einstellungen</h1>
           </div>
         </div>
       </header>
 
       <div className="settings-content">
+        <section className="settings-section" aria-labelledby="settings-accounts">
+          <h2 id="settings-accounts" className="settings-section-title">
+            Accounts
+          </h2>
+          <div className="settings-section-intro">
+            <span className="settings-row-icon" aria-hidden="true">
+              <Users size={20} />
+            </span>
+            <div className="settings-row-copy">
+              <strong>Angemeldete Accounts</strong>
+              <span>
+                Wechsle schnell zwischen mehreren Mastodon- oder GoToSocial-Accounts oder
+                melde weitere Accounts an.
+              </span>
+            </div>
+          </div>
+
+          <div className="settings-accounts-list">
+            {sessions.map((item) => {
+              const key = getSessionKey(item);
+              const isActive = key === activeSessionKey;
+              const displayName = getDisplayName(item.account);
+              const handle = getQualifiedHandle(item);
+
+              return (
+                <div
+                  key={key}
+                  className={`settings-account-row ${isActive ? 'active' : ''}`}
+                >
+                  <img
+                    src={item.account.avatar}
+                    alt={displayName}
+                    className="avatar avatar-sm"
+                  />
+                  <div className="settings-account-info">
+                    <div className="settings-account-name">
+                      <span>{displayName}</span>
+                      {item.isDemo && <span className="brand-badge">DEMO</span>}
+                      {isActive && (
+                        <span className="settings-account-active-badge">
+                          <Check size={12} aria-hidden="true" />
+                          Aktiv
+                        </span>
+                      )}
+                    </div>
+                    <div className="settings-account-handle">{handle}</div>
+                  </div>
+                  <div className="settings-account-actions">
+                    {!isActive && (
+                      <button
+                        type="button"
+                        className="btn-outline settings-account-switch-btn"
+                        onClick={() => onSwitchAccount(key)}
+                      >
+                        Wechseln
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="icon-btn settings-account-logout-btn"
+                      onClick={() => onLogoutAccount(key)}
+                      aria-label={`${handle} abmelden`}
+                      title={`${handle} abmelden`}
+                    >
+                      <LogOut size={17} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="settings-accounts-footer">
+            <button
+              type="button"
+              className="btn-outline"
+              onClick={onAddAccount}
+            >
+              <UserPlus size={16} />
+              Account hinzufügen
+            </button>
+          </div>
+        </section>
+
         <section className="settings-section" aria-labelledby="settings-appearance">
           <h2 id="settings-appearance" className="settings-section-title">
             Darstellung

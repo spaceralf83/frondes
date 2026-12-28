@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import type { FediverseClient } from '../api/client';
 import type { Account, CreateStatusPayload, Status, StatusTag } from '../types/mastodon';
@@ -16,6 +17,7 @@ interface HomeViewProps {
   loadingMore: boolean;
   hasMore: boolean;
   error: string | null;
+  headerLeftSlot?: ReactNode;
   onRefresh: () => void;
   onShowNewPosts: () => void;
   onLoadMore: () => void;
@@ -42,6 +44,7 @@ export function HomeView({
   loadingMore,
   hasMore,
   error,
+  headerLeftSlot,
   onRefresh,
   onShowNewPosts,
   onLoadMore,
@@ -60,6 +63,7 @@ export function HomeView({
       <header className="sticky-header">
         <div className="header-bar">
           <div className="header-left">
+            {headerLeftSlot}
             <h1 className="header-title">Startseite</h1>
           </div>
           <button

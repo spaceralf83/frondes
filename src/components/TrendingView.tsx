@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   ChevronRight,
   RefreshCw,
@@ -17,6 +18,7 @@ interface TrendingViewProps {
   errors: TrendInstanceError[];
   loading: boolean;
   fetchedAt: number | null;
+  headerLeftSlot?: ReactNode;
   onRefresh: () => void;
   onSelectTrend: (trend: AggregatedTrend) => void;
   onOpenSettings: () => void;
@@ -28,6 +30,7 @@ export function TrendingView({
   errors,
   loading,
   fetchedAt,
+  headerLeftSlot,
   onRefresh,
   onSelectTrend,
   onOpenSettings,
@@ -37,6 +40,7 @@ export function TrendingView({
       <header className="sticky-header">
         <div className="header-bar">
           <div className="header-left">
+            {headerLeftSlot}
             <div>
               <h1 className="header-title">Trending</h1>
               <div className="header-subtitle">

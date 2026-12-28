@@ -5,7 +5,6 @@ import {
   CalendarClock,
   Feather,
   Home,
-  LogOut,
   Search,
   Settings,
   TrendingUp,
@@ -20,10 +19,15 @@ import { createDemoSession, DemoClient } from './api/mockClient';
 import {
   clearPendingOAuthState,
   exchangeCodeForSession,
-  loadSession,
   revokeSession,
   saveSession,
 } from './api/oauth';
+import {
+  AccountSwitcherModal,
+  DesktopAccountSwitcher,
+  MobileAccountButton,
+} from './components/AccountSwitcher';
+import { AddAccountModal } from './components/AddAccountModal';
 import { BookmarksView } from './components/BookmarksView';
 import { BrandLogo } from './components/BrandLogo';
 import { ComposeModal } from './components/ComposeModal';
@@ -53,7 +57,6 @@ import type {
   UpdateProfilePayload,
 } from './types/mastodon';
 import { fetchMediaAsFile, hasScheduledContentChanges } from './utils/editStatus';
-import { getDisplayName } from './utils/format';
 import { removeAccountStatuses } from './utils/accountActions';
 import { extractHashtagsFromStatuses } from './utils/hashtags';
 import { extractKnownAccounts } from './utils/mentions';
@@ -62,6 +65,17 @@ import {
   isScheduledStatus,
   sortScheduledStatuses,
 } from './utils/scheduledStatuses';
+import {
+  getActiveSession,
+  getQualifiedHandle,
+  getSessionHost,
+  getSessionKey,
+  loadSessionStore,
+  saveSessionStore,
+  switchSessionInStore,
+  type SessionStore,
+  updateSessionAccountInStore,
+} from './utils/sessions';
 import {
   loadTrendInstances,
   saveTrendInstances,
@@ -125,10 +139,20 @@ export function App() {
     return saved === 'light' || saved === 'dim' || saved === 'dark' ? saved : 'dark';
   });
 
-  const [session, setSession] = useState<AuthSession | null>(() => loadSession());
+  const [sessionStore, setSessionStore] = useState<SessionStore>(() => loadSessionStore());
+  const session = useMemo(() => getActiveSession(sessionStore), [sessionStore]);
+  const activeSessionKey = session ? getSessionKey(session) : null;
+  const activeSessionKeyRef = useRef<string | null>(activeSessionKey);
+  activeSessionKeyRef.current = activeSessionKey;
   const notificationReadKey = getNotificationReadKey(session);
   const [isExchangingCallback, setIsExchangingCallback] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [addAccountModal, setAddAccountModal] = useState<{
+    initialInstance?: string;
+    title?: string;
+    subtitle?: string;
+  } | null>(null);
+  const [mobileAccountSwitcherOpen, setMobileAccountSwitcherOpen] = useState(false);
 
   const [routeStack, setRouteStack] = useState<Route[]>(() => [getInitialRoute()]);
   const currentRoute = routeStack[routeStack.length - 1];
@@ -189,6 +213,11 @@ export function App() {
   const [editScheduledTarget, setEditScheduledTarget] = useState<ScheduledStatus | null>(null);
   const [lastEditedStatus, setLastEditedStatus] = useState<Status | null>(null);
 
+  // Keep refs in sync for gentle background polling without recreating intervals
+  const latestHomeIdRef = useRef<string | undefined>(undefined);
+  const latestNotifIdRef = useRef<string | undefined>(undefined);
+  const lastPollAtRef = useRef<number>(0);
+
   // Toast feedback
   const [toast, setToast] = useState<string | null>(null);
 
@@ -197,6 +226,34 @@ export function App() {
     window.setTimeout(() => {
       setToast((curr) => (curr === message ? null : curr));
     }, 2800);
+  }, []);
+
+  const resetAccountViewState = useCallback(() => {
+    setHomeStatuses([]);
+    setPendingHomeStatuses([]);
+    setHomeNextMaxId(null);
+    setHomeError(null);
+    setNotifications([]);
+    setNotifNextMaxId(null);
+    setNotifError(null);
+    setBookmarks([]);
+    setBookmarksNextMaxId(null);
+    setBookmarksError(null);
+    setScheduledStatuses([]);
+    setScheduledNextMaxId(null);
+    setScheduledError(null);
+    setRelationships({});
+    setInstanceInfo(null);
+    setComposeModalOpen(false);
+    setReplyTarget(null);
+    setEditTarget(null);
+    setEditScheduledTarget(null);
+    setLastEditedStatus(null);
+    latestHomeIdRef.current = undefined;
+    latestNotifIdRef.current = undefined;
+    lastPollAtRef.current = 0;
+    pendingScrollRef.current = 'top';
+    setRouteStack([{ view: 'home' }]);
   }, []);
 
   const { canInstall, isInstalled, promptInstall } = usePwaInstall();
@@ -230,7 +287,11 @@ export function App() {
 
     if (errorParam) {
       clearPendingOAuthState();
-      setAuthError(errorDesc || `OAuth2 Fehler: ${errorParam}`);
+      const message = errorDesc || `OAuth2 Fehler: ${errorParam}`;
+      setAuthError(message);
+      if (activeSessionKeyRef.current) {
+        showToast(message);
+      }
       window.history.replaceState({}, document.title, '/');
       return;
     }
@@ -240,18 +301,27 @@ export function App() {
     let cancelled = false;
     setIsExchangingCallback(true);
     setAuthError(null);
+    const hadExistingSession = Boolean(activeSessionKeyRef.current);
 
     exchangeCodeForSession(code, params.get('state'))
       .then((newSession) => {
         if (cancelled) return;
-        setSession(newSession);
+        const nextStore = loadSessionStore();
+        setSessionStore(nextStore);
+        resetAccountViewState();
+        if (hadExistingSession) {
+          showToast(`Angemeldet als ${getQualifiedHandle(newSession)}`);
+        }
         window.history.replaceState({}, document.title, '/');
       })
       .catch((err) => {
         if (cancelled) return;
-        setAuthError(
-          err instanceof Error ? err.message : 'OAuth2 Anmeldung fehlgeschlagen.',
-        );
+        const message =
+          err instanceof Error ? err.message : 'OAuth2 Anmeldung fehlgeschlagen.';
+        setAuthError(message);
+        if (hadExistingSession) {
+          showToast(message);
+        }
         window.history.replaceState({}, document.title, '/');
       })
       .finally(() => {
@@ -261,7 +331,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [resetAccountViewState, showToast]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -275,14 +345,14 @@ export function App() {
   const sessionIsDemo = session?.isDemo;
 
   const client: FediverseClient | null = useMemo(() => {
-    if (!sessionInstanceUrl || !sessionAccessToken) return null;
+    if (!activeSessionKey || !sessionInstanceUrl || !sessionAccessToken) return null;
     return sessionIsDemo
       ? new DemoClient()
       : new MastodonClient({
           instanceUrl: sessionInstanceUrl,
           accessToken: sessionAccessToken,
         });
-  }, [sessionInstanceUrl, sessionAccessToken, sessionIsDemo]);
+  }, [activeSessionKey, sessionInstanceUrl, sessionAccessToken, sessionIsDemo]);
 
   // Navigation helpers
   const scrollToPosition = useCallback((position: ScrollPosition) => {
@@ -461,27 +531,37 @@ export function App() {
     }
   }, [client, scheduledNextMaxId, scheduledLoadingMore, showToast]);
 
-  // Initial load on login
+  // Initial load on login / account switch
   useEffect(() => {
-    if (!client) return;
+    if (!client || !activeSessionKey) return;
+    let cancelled = false;
+    const targetSessionKey = activeSessionKey;
     void loadHomeTimeline();
     void loadNotifications();
     void loadScheduledStatuses({ silentUnsupported: true });
-    void client.getInstanceInfo().then(setInstanceInfo).catch(() => {});
+    void client
+      .getInstanceInfo()
+      .then((info) => {
+        if (!cancelled) setInstanceInfo(info);
+      })
+      .catch(() => {});
     if (!client.isDemo) {
       void client
         .verifyCredentials()
         .then((freshAccount) => {
-          setSession((prev) => {
-            if (!prev) return prev;
-            const updated = { ...prev, account: freshAccount };
-            saveSession(updated);
-            return updated;
+          if (cancelled) return;
+          setSessionStore((prev) => {
+            const next = updateSessionAccountInStore(prev, targetSessionKey, freshAccount);
+            if (next !== prev) saveSessionStore(next);
+            return next;
           });
         })
         .catch(() => {});
     }
-  }, [client, loadHomeTimeline, loadNotifications, loadScheduledStatuses]);
+    return () => {
+      cancelled = true;
+    };
+  }, [client, activeSessionKey, loadHomeTimeline, loadNotifications, loadScheduledStatuses]);
 
   useEffect(() => {
     if (currentRoute.view !== 'notifications' || !notificationReadKey) return;
@@ -490,11 +570,6 @@ export function App() {
     if (latestNotificationId === loadLastReadNotificationId(notificationReadKey)) return;
     saveLastReadNotificationId(notificationReadKey, latestNotificationId);
   }, [currentRoute.view, notifications, notificationReadKey]);
-
-  // Keep refs in sync for gentle background polling without recreating intervals
-  const latestHomeIdRef = useRef<string | undefined>(undefined);
-  const latestNotifIdRef = useRef<string | undefined>(undefined);
-  const lastPollAtRef = useRef<number>(0);
 
   useEffect(() => {
     latestHomeIdRef.current = pendingHomeStatuses[0]?.id || homeStatuses[0]?.id;
@@ -656,13 +731,13 @@ export function App() {
 
   const handleUpdateProfile = useCallback(
     async (payload: UpdateProfilePayload): Promise<Account> => {
-      if (!client) throw new Error('Nicht angemeldet');
+      if (!client || !activeSessionKey) throw new Error('Nicht angemeldet');
+      const targetKey = activeSessionKey;
       const updated = await client.updateCredentials(payload);
-      setSession((prev) => {
-        if (!prev) return prev;
-        const nextSession = { ...prev, account: updated };
-        saveSession(nextSession);
-        return nextSession;
+      setSessionStore((prev) => {
+        const next = updateSessionAccountInStore(prev, targetKey, updated);
+        if (next !== prev) saveSessionStore(next);
+        return next;
       });
       setHomeStatuses((prev) =>
         prev.map((st) => ({
@@ -684,7 +759,7 @@ export function App() {
       showToast('Profil aktualisiert');
       return updated;
     },
-    [client, showToast],
+    [client, activeSessionKey, showToast],
   );
 
   // Status actions (Create, Reply, Schedule, Like, Boost, Delete)
@@ -1113,30 +1188,84 @@ export function App() {
     [client, showToast],
   );
 
+  const handleAuthenticated = useCallback(
+    (newSession: AuthSession) => {
+      const hadSessions = sessionStore.sessions.length > 0;
+      const nextStore = saveSession(newSession);
+      setSessionStore(nextStore);
+      resetAccountViewState();
+      if (hadSessions) {
+        showToast(`Angemeldet als ${getQualifiedHandle(newSession)}`);
+      }
+    },
+    [resetAccountViewState, sessionStore.sessions.length, showToast],
+  );
+
   const handleStartDemo = useCallback(() => {
     const demo = createDemoSession();
-    saveSession(demo);
-    setSession(demo);
-    setRouteStack([{ view: 'home' }]);
+    const hadSessions = sessionStore.sessions.length > 0;
+    const nextStore = saveSession(demo);
+    setSessionStore(nextStore);
+    resetAccountViewState();
+    if (hadSessions) {
+      showToast('Demo-Account aktiviert');
+    }
+  }, [resetAccountViewState, sessionStore.sessions.length, showToast]);
+
+  const handleSwitchAccount = useCallback(
+    (key: string) => {
+      if (key === activeSessionKey) return;
+      const nextStore = switchSessionInStore(sessionStore, key);
+      if (nextStore === sessionStore) return;
+      saveSessionStore(nextStore);
+      setSessionStore(nextStore);
+      resetAccountViewState();
+      const target = getActiveSession(nextStore);
+      if (target) {
+        showToast(`Gewechselt zu ${getQualifiedHandle(target)}`);
+      }
+    },
+    [activeSessionKey, resetAccountViewState, sessionStore, showToast],
+  );
+
+  const handleLogoutAccount = useCallback(
+    async (key: string) => {
+      const target = sessionStore.sessions.find((s) => getSessionKey(s) === key);
+      if (!target) return;
+      const wasActive = key === activeSessionKey;
+      const nextStore = await revokeSession(target);
+      setSessionStore(nextStore);
+      if (wasActive) {
+        resetAccountViewState();
+      }
+      if (nextStore.sessions.length > 0) {
+        const nextActive = getActiveSession(nextStore);
+        showToast(
+          wasActive && nextActive
+            ? `${getQualifiedHandle(target)} abgemeldet · Aktiv: ${getQualifiedHandle(nextActive)}`
+            : `${getQualifiedHandle(target)} abgemeldet`,
+        );
+      }
+    },
+    [activeSessionKey, resetAccountViewState, sessionStore.sessions, showToast],
+  );
+
+  const openAddAccountModal = useCallback(() => {
+    setAddAccountModal({});
   }, []);
 
-  const handleLogout = useCallback(async () => {
-    if (session) {
-      await revokeSession(session);
+  const handleReauthenticateCurrent = useCallback(() => {
+    if (!session) return;
+    if (session.isDemo) {
+      void handleLogoutAccount(getSessionKey(session));
+      return;
     }
-    setSession(null);
-    setHomeStatuses([]);
-    setPendingHomeStatuses([]);
-    setNotifications([]);
-    setBookmarks([]);
-    setBookmarksNextMaxId(null);
-    setScheduledStatuses([]);
-    setScheduledNextMaxId(null);
-    setScheduledError(null);
-    setRelationships({});
-    setInstanceInfo(null);
-    setRouteStack([{ view: 'home' }]);
-  }, [session]);
+    setAddAccountModal({
+      initialInstance: getSessionHost(session.instanceUrl),
+      title: 'Account erneut anmelden',
+      subtitle: `Melde ${getQualifiedHandle(session)} erneut an, um aktualisierte OAuth2-Berechtigungen (z. B. Push-Benachrichtigungen) zu erhalten.`,
+    });
+  }, [handleLogoutAccount, session]);
 
   const knownHashtags = useMemo(
     () => extractHashtagsFromStatuses(homeStatuses),
@@ -1157,10 +1286,7 @@ export function App() {
     return (
       <>
         <LoginView
-          onAuthenticated={(newSession) => {
-            setSession(newSession);
-            setRouteStack([{ view: 'home' }]);
-          }}
+          onAuthenticated={handleAuthenticated}
           onStartDemo={handleStartDemo}
           initialError={authError}
           isExchangingCallback={isExchangingCallback}
@@ -1172,6 +1298,14 @@ export function App() {
 
   const currentUser = session.account;
   const maxCharacters = instanceInfo?.maxCharacters || 500;
+  const hasDemoSession = sessionStore.sessions.some((item) => item.isDemo);
+  const mobileAccountTrigger = (
+    <MobileAccountButton
+      activeSession={session}
+      accountCount={sessionStore.sessions.length}
+      onClick={() => setMobileAccountSwitcherOpen(true)}
+    />
+  );
 
   const showMobileFab = currentRoute.view !== 'thread';
 
@@ -1352,34 +1486,13 @@ export function App() {
         </div>
 
         <div className="sidebar-footer">
-          <div className="account-pill">
-            <button
-              type="button"
-              style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0, textAlign: 'left' }}
-              onClick={() => navigateRoot({ view: 'profile', account: currentUser })}
-            >
-              <img
-                src={currentUser.avatar}
-                alt={getDisplayName(currentUser)}
-                className="avatar"
-              />
-              <div className="account-pill-info">
-                <div className="account-pill-name">{getDisplayName(currentUser)}</div>
-                <div className="account-pill-handle">@{currentUser.acct}</div>
-              </div>
-            </button>
-
-            <button
-              id="logout-btn"
-              type="button"
-              className="logout-icon-btn"
-              onClick={() => void handleLogout()}
-              aria-label="Abmelden"
-              title="Abmelden"
-            >
-              <LogOut size={18} />
-            </button>
-          </div>
+          <DesktopAccountSwitcher
+            sessions={sessionStore.sessions}
+            activeSession={session}
+            onSwitchAccount={handleSwitchAccount}
+            onAddAccount={openAddAccountModal}
+            onLogoutAccount={(key) => void handleLogoutAccount(key)}
+          />
         </div>
       </aside>
 
@@ -1398,6 +1511,7 @@ export function App() {
             loadingMore={homeLoadingMore}
             hasMore={Boolean(homeNextMaxId)}
             error={homeError}
+            headerLeftSlot={mobileAccountTrigger}
             onRefresh={() => void loadHomeTimeline()}
             onShowNewPosts={handleShowNewPosts}
             onLoadMore={() => void loadMoreHome()}
@@ -1422,6 +1536,7 @@ export function App() {
             errors={trendingErrors}
             loading={trendingLoading}
             fetchedAt={trendingFetchedAt}
+            headerLeftSlot={mobileAccountTrigger}
             onRefresh={() => void refreshTrending()}
             onSelectTrend={(trend) =>
               navigateRoot({
@@ -1437,9 +1552,15 @@ export function App() {
         {currentRoute.view === 'settings' && (
           <SettingsView
             client={client}
+            sessions={sessionStore.sessions}
+            activeSessionKey={activeSessionKey}
+            onSwitchAccount={handleSwitchAccount}
+            onAddAccount={openAddAccountModal}
+            onLogoutAccount={(key) => void handleLogoutAccount(key)}
+            headerLeftSlot={mobileAccountTrigger}
             vapidPublicKey={instanceInfo?.vapidPublicKey || session.vapidPublicKey}
             scopes={session.scopes}
-            onReauthenticate={() => void handleLogout()}
+            onReauthenticate={handleReauthenticateCurrent}
             theme={theme}
             onThemeChange={setTheme}
             trendInstances={trendInstances}
@@ -1459,6 +1580,7 @@ export function App() {
             loadingMore={notifLoadingMore}
             hasMore={Boolean(notifNextMaxId)}
             error={notifError}
+            headerLeftSlot={mobileAccountTrigger}
             onRefresh={() => void loadNotifications()}
             onLoadMore={() => void loadMoreNotifications()}
             onReply={openReplyModal}
@@ -1478,6 +1600,7 @@ export function App() {
             loadingMore={bookmarksLoadingMore}
             hasMore={Boolean(bookmarksNextMaxId)}
             error={bookmarksError}
+            headerLeftSlot={mobileAccountTrigger}
             onRefresh={() => void loadBookmarks()}
             onLoadMore={() => void loadMoreBookmarks()}
             onReply={openReplyModal}
@@ -1498,6 +1621,7 @@ export function App() {
             loadingMore={scheduledLoadingMore}
             hasMore={Boolean(scheduledNextMaxId)}
             error={scheduledError}
+            headerLeftSlot={mobileAccountTrigger}
             onRefresh={() => void loadScheduledStatuses()}
             onLoadMore={() => void loadMoreScheduledStatuses()}
             onEdit={openEditScheduledModal}
@@ -1742,6 +1866,29 @@ export function App() {
           }}
           onSubmitEditStatus={handleEditStatus}
           onSubmitEditScheduled={handleEditScheduledStatus}
+        />
+      )}
+
+      {mobileAccountSwitcherOpen && (
+        <AccountSwitcherModal
+          sessions={sessionStore.sessions}
+          activeKey={activeSessionKey}
+          onSwitchAccount={handleSwitchAccount}
+          onAddAccount={openAddAccountModal}
+          onLogoutAccount={(key) => void handleLogoutAccount(key)}
+          onClose={() => setMobileAccountSwitcherOpen(false)}
+        />
+      )}
+
+      {addAccountModal && (
+        <AddAccountModal
+          initialInstance={addAccountModal.initialInstance}
+          title={addAccountModal.title}
+          subtitle={addAccountModal.subtitle}
+          showDemoOption={!hasDemoSession && !addAccountModal.initialInstance}
+          onAuthenticated={handleAuthenticated}
+          onStartDemo={handleStartDemo}
+          onClose={() => setAddAccountModal(null)}
         />
       )}
 
