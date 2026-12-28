@@ -119,8 +119,9 @@ sudo cp -r dist/* /var/www/nit-x/
 nit-x.deine-domain.de {
     root * /var/www/nit-x/current
     encode gzip zstd
-    header /sw.js Cache-Control "no-cache"
-    header /manifest.webmanifest Cache-Control "no-cache"
+    @noCache path / /index.html /version.json /sw.js /manifest.webmanifest
+    header @noCache Cache-Control "no-cache, no-store, must-revalidate"
+    header /assets/* Cache-Control "public, max-age=31536000, immutable"
     try_files {path} /index.html
     file_server
 }
@@ -155,13 +156,26 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
-    # Service Worker und Manifest nicht aggressiv cachen
+    # Gehashte Build-Assets langfristig cachen
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    # HTML-Einstieg, Versionsmanifest, Service Worker und Manifest nicht cachen
+    location = /index.html {
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+    }
+
+    location = /version.json {
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+    }
+
     location = /sw.js {
-        add_header Cache-Control "no-cache";
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
     }
 
     location = /manifest.webmanifest {
-        add_header Cache-Control "no-cache";
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
     }
 }
 ```
