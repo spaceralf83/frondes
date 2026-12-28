@@ -34,6 +34,8 @@ interface ProfileViewProps {
   onToggleLike: (status: Status) => Promise<void>;
   onToggleBoost: (status: Status) => Promise<void>;
   onToggleBookmark: (status: Status) => Promise<void>;
+  onEdit?: (status: Status) => void;
+  lastEditedStatus?: Status | null;
   onDelete: (status: Status) => Promise<void>;
   onOpenThread: (status: Status) => void;
   onSelectAccount: (account: Account) => void;
@@ -55,6 +57,8 @@ export function ProfileView({
   onToggleLike,
   onToggleBoost,
   onToggleBookmark,
+  onEdit,
+  lastEditedStatus,
   onDelete,
   onOpenThread,
   onSelectAccount,
@@ -68,6 +72,19 @@ export function ProfileView({
 
   const isMe = account.id === currentUser.id;
   const isBlocking = Boolean(relationship?.blocking);
+
+  useEffect(() => {
+    if (!lastEditedStatus) return;
+    setStatuses((prev) =>
+      prev.map((item) => {
+        if (item.id === lastEditedStatus.id) return lastEditedStatus;
+        if (item.reblog && item.reblog.id === lastEditedStatus.id) {
+          return { ...item, reblog: lastEditedStatus };
+        }
+        return item;
+      }),
+    );
+  }, [lastEditedStatus]);
 
   useEffect(() => {
     setAccount(initialAccount);
@@ -324,6 +341,7 @@ export function ProfileView({
                   }),
                 );
               }}
+              onEdit={onEdit}
               onDelete={async (target) => {
                 await onDelete(target);
                 setStatuses((prev) => prev.filter((item) => item.id !== target.id));

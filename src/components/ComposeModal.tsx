@@ -1,9 +1,16 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import type { FediverseClient } from '../api/client';
-import type { Account, CreateStatusPayload, Status, StatusTag } from '../types/mastodon';
+import type {
+  Account,
+  CreateStatusPayload,
+  ScheduledStatus,
+  Status,
+  StatusTag,
+} from '../types/mastodon';
+import { htmlToPlainText } from '../utils/editStatus';
 import { formatRelativeTime, getDisplayName, stripHtml } from '../utils/format';
-import { Composer } from './Composer';
+import { Composer, type ComposerSubmitMeta } from './Composer';
 
 interface ComposeModalProps {
   client: FediverseClient;
@@ -12,8 +19,20 @@ interface ComposeModalProps {
   knownHashtags: StatusTag[];
   knownAccounts: Account[];
   replyTo?: Status | null;
+  editStatus?: Status | null;
+  editScheduledStatus?: ScheduledStatus | null;
   onClose: () => void;
   onSubmit: (payload: CreateStatusPayload) => Promise<void>;
+  onSubmitEditStatus?: (
+    target: Status,
+    payload: CreateStatusPayload,
+    meta: ComposerSubmitMeta,
+  ) => Promise<void>;
+  onSubmitEditScheduled?: (
+    target: ScheduledStatus,
+    payload: CreateStatusPayload,
+    meta: ComposerSubmitMeta,
+  ) => Promise<void>;
 }
 
 export function ComposeModal({
@@ -23,9 +42,19 @@ export function ComposeModal({
   knownHashtags,
   knownAccounts,
   replyTo,
+  editStatus,
+  editScheduledStatus,
   onClose,
   onSubmit,
+  onSubmitEditStatus,
+  onSubmitEditScheduled,
 }: ComposeModalProps) {
+  const [loadedSource, setLoadedSource] = useState<{
+    statusId: string;
+    text: string;
+    spoilerText: string;
+  } | null>(null);
+
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
       if (e.key === 'Escape' && !e.defaultPrevented) onClose();
@@ -34,12 +63,53 @@ export function ComposeModal({
     return () => window.removeEventListener('keydown', handleKey);
   }, [onClose]);
 
+  useEffect(() => {
+    if (!editStatus) return;
+    let cancelled = false;
+    const statusId = editStatus.id;
+    const fallbackText = htmlToPlainText(editStatus.content);
+    const fallbackSpoiler = editStatus.spoiler_text || '';
+
+    client
+      .getStatusSource(statusId)
+      .then((source) => {
+        if (cancelled) return;
+        setLoadedSource({
+          statusId,
+          text: source.text,
+          spoilerText: source.spoiler_text || '',
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLoadedSource({
+          statusId,
+          text: fallbackText,
+          spoilerText: fallbackSpoiler,
+        });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [client, editStatus]);
+
+  const isLoadingSource = Boolean(editStatus && loadedSource?.statusId !== editStatus.id);
+
+  const modalTitle = editStatus
+    ? 'Beitrag bearbeiten'
+    : editScheduledStatus
+      ? 'Geplanten Beitrag bearbeiten'
+      : replyTo
+        ? 'Antwort verfassen'
+        : 'Neuer Beitrag';
+
   return (
     <div
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label={replyTo ? 'Antwort verfassen' : 'Neuen Beitrag verfassen'}
+      aria-label={modalTitle}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -54,13 +124,11 @@ export function ComposeModal({
           >
             <X size={20} />
           </button>
-          <span className="modal-title">
-            {replyTo ? 'Antwort verfassen' : 'Neuer Beitrag'}
-          </span>
+          <span className="modal-title">{modalTitle}</span>
           <span style={{ width: 36 }} />
         </div>
 
-        {replyTo && (
+        {replyTo && !editStatus && !editScheduledStatus && (
           <div className="modal-reply-preview">
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               <img
@@ -84,22 +152,80 @@ export function ComposeModal({
           </div>
         )}
 
-        <Composer
-          client={client}
-          currentUser={currentUser}
-          maxCharacters={maxCharacters}
-          knownHashtags={knownHashtags}
-          knownAccounts={knownAccounts}
-          replyTo={replyTo}
-          placeholder={replyTo ? 'Deine Antwort posten…' : 'Was passiert gerade?'}
-          submitLabel={replyTo ? 'Antworten' : 'Posten'}
-          autoFocus
-          constrainHeight
-          onSubmit={async (payload) => {
-            await onSubmit(payload);
-            onClose();
-          }}
-        />
+        {isLoadingSource ? (
+          <div className="loading-center" style={{ padding: '48px 16px' }}>
+            <span className="spinner" />
+          </div>
+        ) : editStatus ? (
+          <Composer
+            key={`edit-status-${editStatus.id}`}
+            client={client}
+            currentUser={currentUser}
+            maxCharacters={maxCharacters}
+            knownHashtags={knownHashtags}
+            knownAccounts={knownAccounts}
+            initialText={loadedSource?.text ?? ''}
+            initialSpoilerText={loadedSource?.spoilerText ?? ''}
+            initialVisibility={editStatus.visibility}
+            initialMedia={editStatus.media_attachments}
+            allowSchedule={false}
+            allowVisibilityChange={false}
+            resetOnSubmit={false}
+            placeholder="Beitrag bearbeiten…"
+            submitLabel="Speichern"
+            autoFocus
+            constrainHeight
+            onSubmit={async (payload, meta) => {
+              if (!onSubmitEditStatus) return;
+              await onSubmitEditStatus(editStatus, payload, meta);
+              onClose();
+            }}
+          />
+        ) : editScheduledStatus ? (
+          <Composer
+            key={`edit-scheduled-${editScheduledStatus.id}`}
+            client={client}
+            currentUser={currentUser}
+            maxCharacters={maxCharacters}
+            knownHashtags={knownHashtags}
+            knownAccounts={knownAccounts}
+            initialText={editScheduledStatus.params.text || ''}
+            initialSpoilerText={editScheduledStatus.params.spoiler_text || ''}
+            initialVisibility={editScheduledStatus.params.visibility || 'public'}
+            initialScheduledAt={editScheduledStatus.scheduled_at}
+            initialMedia={editScheduledStatus.media_attachments}
+            allowSchedule
+            allowVisibilityChange
+            resetOnSubmit={false}
+            placeholder="Geplanten Beitrag bearbeiten…"
+            submitLabel="Jetzt posten"
+            scheduleSubmitLabel="Speichern"
+            autoFocus
+            constrainHeight
+            onSubmit={async (payload, meta) => {
+              if (!onSubmitEditScheduled) return;
+              await onSubmitEditScheduled(editScheduledStatus, payload, meta);
+              onClose();
+            }}
+          />
+        ) : (
+          <Composer
+            client={client}
+            currentUser={currentUser}
+            maxCharacters={maxCharacters}
+            knownHashtags={knownHashtags}
+            knownAccounts={knownAccounts}
+            replyTo={replyTo}
+            placeholder={replyTo ? 'Deine Antwort posten…' : 'Was passiert gerade?'}
+            submitLabel={replyTo ? 'Antworten' : 'Posten'}
+            autoFocus
+            constrainHeight
+            onSubmit={async (payload) => {
+              await onSubmit(payload);
+              onClose();
+            }}
+          />
+        )}
       </div>
     </div>
   );

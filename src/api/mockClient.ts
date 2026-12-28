@@ -3,6 +3,7 @@ import type {
   AuthSession,
   CreateStatusPayload,
   CreateStatusResult,
+  EditStatusPayload,
   InstanceInfo,
   MediaAttachment,
   Notification,
@@ -12,11 +13,13 @@ import type {
   SearchResults,
   Status,
   StatusContext,
+  StatusSource,
   StatusTag,
   UpdateProfilePayload,
   WebPushSubscription,
   WebPushSubscriptionInput,
 } from '../types/mastodon';
+import { htmlToPlainText } from '../utils/editStatus';
 import { rankSimilarHashtags } from '../utils/hashtags';
 import { rankMentionAccounts } from '../utils/mentions';
 import { sortScheduledStatuses, validateScheduledAt } from '../utils/scheduledStatuses';
@@ -364,6 +367,7 @@ export class DemoClient implements FediverseClient {
   ];
 
   private uploadedMedia = new Map<string, MediaAttachment>();
+  private statusSources = new Map<string, StatusSource>();
   private bookmarkedIds: string[] = [];
   private scheduledStatuses: ScheduledStatus[] = [
     {
@@ -707,6 +711,7 @@ export class DemoClient implements FediverseClient {
           spoiler_text: payload.spoiler_text || null,
           sensitive: Boolean(payload.sensitive || payload.spoiler_text),
           media_ids: payload.media_ids || [],
+          language: payload.language || null,
           scheduled_at: validation.isoString,
         },
         media_attachments: attachments,
@@ -749,6 +754,7 @@ export class DemoClient implements FediverseClient {
       sensitive: Boolean(payload.sensitive || payload.spoiler_text),
       spoiler_text: payload.spoiler_text || '',
       visibility: payload.visibility || 'public',
+      language: payload.language || null,
       uri: `https://gts.demo.local/@ralf/${Date.now()}`,
       url: `https://gts.demo.local/@ralf/${Date.now()}`,
       replies_count: 0,
@@ -762,6 +768,12 @@ export class DemoClient implements FediverseClient {
       media_attachments: attachments,
       tags: extractedTags,
     };
+
+    this.statusSources.set(newStatus.id, {
+      id: newStatus.id,
+      text: payload.status,
+      spoiler_text: payload.spoiler_text || '',
+    });
 
     if (payload.in_reply_to_id) {
       const parent = this.findStatusById(payload.in_reply_to_id);
@@ -777,6 +789,68 @@ export class DemoClient implements FediverseClient {
     }
     this.accounts[0].statuses_count += 1;
     return structuredClone(newStatus);
+  }
+
+  async getStatusSource(id: string): Promise<StatusSource> {
+    const existing = this.statusSources.get(id);
+    if (existing) {
+      return structuredClone(existing);
+    }
+    const target = this.findStatusById(id);
+    if (!target) {
+      throw new Error('Beitrag nicht gefunden');
+    }
+    return {
+      id: target.id,
+      text: htmlToPlainText(target.content),
+      spoiler_text: target.spoiler_text || '',
+    };
+  }
+
+  async editStatus(id: string, payload: EditStatusPayload): Promise<Status> {
+    const target = this.findStatusById(id);
+    if (!target) {
+      throw new Error('Beitrag nicht gefunden');
+    }
+
+    const escaped = payload.status
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br />');
+
+    const attrMap = new Map(
+      (payload.media_attributes || []).map((attr) => [attr.id, attr.description]),
+    );
+    const existingById = new Map(target.media_attachments.map((m) => [m.id, m]));
+    const nextAttachments: MediaAttachment[] = [];
+    for (const mediaId of payload.media_ids || []) {
+      const media = existingById.get(mediaId) || this.uploadedMedia.get(mediaId);
+      if (media) {
+        const cloned = structuredClone(media);
+        if (attrMap.has(mediaId)) {
+          cloned.description = attrMap.get(mediaId)?.trim() || null;
+        }
+        nextAttachments.push(cloned);
+      }
+    }
+
+    target.content = escaped ? `<p>${escaped}</p>` : '';
+    target.spoiler_text = payload.spoiler_text || '';
+    target.sensitive = Boolean(payload.sensitive || payload.spoiler_text);
+    target.media_attachments = nextAttachments;
+    if (payload.language !== undefined) {
+      target.language = payload.language || null;
+    }
+    target.edited_at = new Date().toISOString();
+
+    this.statusSources.set(id, {
+      id,
+      text: payload.status,
+      spoiler_text: payload.spoiler_text || '',
+    });
+
+    return structuredClone(target);
   }
 
   async getScheduledStatuses(

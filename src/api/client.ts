@@ -3,6 +3,7 @@ import type {
   AuthSession,
   CreateStatusPayload,
   CreateStatusResult,
+  EditStatusPayload,
   InstanceInfo,
   MediaAttachment,
   Notification,
@@ -12,6 +13,7 @@ import type {
   SearchResults,
   Status,
   StatusContext,
+  StatusSource,
   StatusTag,
   UpdateProfilePayload,
   WebPushSubscription,
@@ -58,6 +60,8 @@ export interface FediverseClient {
   setAccountNotify(id: string, notify: boolean): Promise<Relationship>;
   uploadMedia(file: File, description?: string): Promise<MediaAttachment>;
   createStatus(payload: CreateStatusPayload): Promise<CreateStatusResult>;
+  getStatusSource(id: string): Promise<StatusSource>;
+  editStatus(id: string, payload: EditStatusPayload): Promise<Status>;
   getScheduledStatuses(maxId?: string, limit?: number): Promise<PageResult<ScheduledStatus>>;
   updateScheduledStatus(id: string, scheduledAt: string): Promise<ScheduledStatus>;
   cancelScheduledStatus(id: string): Promise<void>;
@@ -509,8 +513,37 @@ export class MastodonClient implements FediverseClient {
         sensitive: payload.sensitive || undefined,
         media_ids: payload.media_ids && payload.media_ids.length > 0 ? payload.media_ids : undefined,
         scheduled_at: payload.scheduled_at || undefined,
+        language: payload.language || undefined,
       }),
     });
+    return data;
+  }
+
+  async getStatusSource(id: string): Promise<StatusSource> {
+    const { data } = await this.request<StatusSource>(
+      `/api/v1/statuses/${encodeURIComponent(id)}/source`,
+    );
+    return data;
+  }
+
+  async editStatus(id: string, payload: EditStatusPayload): Promise<Status> {
+    const { data } = await this.request<Status>(
+      `/api/v1/statuses/${encodeURIComponent(id)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          status: payload.status,
+          spoiler_text: payload.spoiler_text ?? '',
+          sensitive: Boolean(payload.sensitive),
+          media_ids: payload.media_ids ?? [],
+          media_attributes:
+            payload.media_attributes && payload.media_attributes.length > 0
+              ? payload.media_attributes
+              : undefined,
+          language: payload.language || undefined,
+        }),
+      },
+    );
     return data;
   }
 

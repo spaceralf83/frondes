@@ -5,6 +5,7 @@ import {
   Heart,
   Languages,
   MessageCircle,
+  Pencil,
   Play,
   Repeat2,
   Trash2,
@@ -41,6 +42,7 @@ interface StatusCardProps {
   onToggleLike: (status: Status) => Promise<void>;
   onToggleBoost: (status: Status) => Promise<void>;
   onToggleBookmark?: (status: Status) => Promise<void>;
+  onEdit?: (status: Status) => void;
   onDelete?: (status: Status) => Promise<void>;
   onOpenThread: (status: Status) => void | Promise<void>;
   onSelectAccount: (account: Account) => void | Promise<void>;
@@ -56,6 +58,7 @@ export function StatusCard({
   onToggleLike,
   onToggleBoost,
   onToggleBookmark,
+  onEdit,
   onDelete,
   onOpenThread,
   onSelectAccount,
@@ -107,9 +110,9 @@ export function StatusCard({
       : translatedHtml
         ? 'Übersetzung anzeigen'
         : 'Beitrag übersetzen';
-  const canDelete = Boolean(
-    !sourceServer && onDelete && !isReblog && target.account.id === currentUserId,
-  );
+  const isOwnStatus = !sourceServer && !isReblog && target.account.id === currentUserId;
+  const canEdit = Boolean(isOwnStatus && onEdit);
+  const canDelete = Boolean(isOwnStatus && onDelete);
   const visualMedia = target.media_attachments.filter((m) => m.type !== 'audio');
   const audioMedia = target.media_attachments.filter((m) => m.type === 'audio');
 
@@ -283,6 +286,17 @@ export function StatusCard({
                 >
                   {formatRelativeTime(target.created_at)}
                 </time>
+                {target.edited_at && (
+                  <>
+                    <span className="status-dot">·</span>
+                    <span
+                      className="status-edited-label"
+                      title={`Bearbeitet am ${formatFullDate(target.edited_at)}`}
+                    >
+                      Bearbeitet
+                    </span>
+                  </>
+                )}
               </>
             )}
           </div>
@@ -440,6 +454,11 @@ export function StatusCard({
           {focal && (
             <div className="focal-meta">
               <span>{formatFullDate(target.created_at)}</span>
+              {target.edited_at && (
+                <span title={`Bearbeitet am ${formatFullDate(target.edited_at)}`}>
+                  Bearbeitet: {formatFullDate(target.edited_at)}
+                </span>
+              )}
               <span>
                 <strong>{target.reblogs_count}</strong> Boosts
               </span>
@@ -509,19 +528,37 @@ export function StatusCard({
               </button>
             )}
 
-            {canDelete ? (
-              <button
-                type="button"
-                className="action-btn danger"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void onDelete?.(target);
-                }}
-                aria-label="Beitrag löschen"
-                title="Beitrag löschen"
-              >
-                <Trash2 size={17} />
-              </button>
+            {canEdit || canDelete ? (
+              <div className="status-owner-actions">
+                {canEdit && (
+                  <button
+                    type="button"
+                    className="action-btn reply"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEdit?.(target);
+                    }}
+                    aria-label="Beitrag bearbeiten"
+                    title="Beitrag bearbeiten"
+                  >
+                    <Pencil size={16} />
+                  </button>
+                )}
+                {canDelete && (
+                  <button
+                    type="button"
+                    className="action-btn danger"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void onDelete?.(target);
+                    }}
+                    aria-label="Beitrag löschen"
+                    title="Beitrag löschen"
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                )}
+              </div>
             ) : target.url || sourceServer ? (
               <a
                 href={target.url || target.uri}

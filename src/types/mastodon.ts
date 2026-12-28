@@ -180,6 +180,27 @@ export interface CreateStatusPayload {
   sensitive?: boolean;
   media_ids?: string[];
   scheduled_at?: string;
+  language?: string;
+}
+
+export interface StatusSource {
+  id: string;
+  text: string;
+  spoiler_text: string;
+}
+
+export interface EditStatusMediaAttribute {
+  id: string;
+  description?: string;
+}
+
+export interface EditStatusPayload {
+  status: string;
+  spoiler_text?: string;
+  sensitive?: boolean;
+  media_ids?: string[];
+  media_attributes?: EditStatusMediaAttribute[];
+  language?: string;
 }
 
 export interface ScheduledStatusParams {

@@ -27,6 +27,7 @@ import {
 import { BookmarksView } from './components/BookmarksView';
 import { BrandLogo } from './components/BrandLogo';
 import { ComposeModal } from './components/ComposeModal';
+import type { ComposerSubmitMeta } from './components/Composer';
 import { FollowListView, type FollowListTab } from './components/FollowListView';
 import { HomeView } from './components/HomeView';
 import { LoginView } from './components/LoginView';
@@ -51,6 +52,7 @@ import type {
   Status,
   UpdateProfilePayload,
 } from './types/mastodon';
+import { fetchMediaAsFile, hasScheduledContentChanges } from './utils/editStatus';
 import { getDisplayName } from './utils/format';
 import { removeAccountStatuses } from './utils/accountActions';
 import { extractHashtagsFromStatuses } from './utils/hashtags';
@@ -180,9 +182,12 @@ export function App() {
   // Relationship cache by account ID
   const [relationships, setRelationships] = useState<Record<string, Relationship>>({});
 
-  // Compose / Reply modal
+  // Compose / Reply / Edit modal
   const [composeModalOpen, setComposeModalOpen] = useState(false);
   const [replyTarget, setReplyTarget] = useState<Status | null>(null);
+  const [editTarget, setEditTarget] = useState<Status | null>(null);
+  const [editScheduledTarget, setEditScheduledTarget] = useState<ScheduledStatus | null>(null);
+  const [lastEditedStatus, setLastEditedStatus] = useState<Status | null>(null);
 
   // Toast feedback
   const [toast, setToast] = useState<string | null>(null);
@@ -703,6 +708,165 @@ export function App() {
     [client, showToast],
   );
 
+  const openNewCompose = useCallback(() => {
+    setReplyTarget(null);
+    setEditTarget(null);
+    setEditScheduledTarget(null);
+    setComposeModalOpen(true);
+  }, []);
+
+  const openReplyModal = useCallback((st: Status) => {
+    setReplyTarget(st);
+    setEditTarget(null);
+    setEditScheduledTarget(null);
+    setComposeModalOpen(true);
+  }, []);
+
+  const openEditStatusModal = useCallback((st: Status) => {
+    setReplyTarget(null);
+    setEditScheduledTarget(null);
+    setEditTarget(st);
+    setComposeModalOpen(true);
+  }, []);
+
+  const openEditScheduledModal = useCallback((st: ScheduledStatus) => {
+    setReplyTarget(null);
+    setEditTarget(null);
+    setEditScheduledTarget(st);
+    setComposeModalOpen(true);
+  }, []);
+
+  const handleEditStatus = useCallback(
+    async (
+      target: Status,
+      payload: CreateStatusPayload,
+      meta: ComposerSubmitMeta,
+    ) => {
+      if (!client) throw new Error('Nicht angemeldet');
+      let updated: Status;
+      try {
+        updated = await client.editStatus(target.id, {
+          status: payload.status,
+          spoiler_text: payload.spoiler_text ?? '',
+          sensitive: Boolean(payload.sensitive),
+          media_ids: payload.media_ids ?? [],
+          media_attributes: meta.mediaAttributes,
+          language: target.language || undefined,
+        });
+      } catch (err) {
+        if (
+          err instanceof MastodonApiError &&
+          (err.status === 404 || err.status === 405 || err.status === 501)
+        ) {
+          throw new Error(
+            'Deine Instanz unterstützt das Bearbeiten veröffentlichter Beiträge nicht.',
+          );
+        }
+        throw err;
+      }
+
+      setHomeStatuses((prev) => patchStatusInList(prev, target.id, () => updated));
+      setPendingHomeStatuses((prev) => patchStatusInList(prev, target.id, () => updated));
+      setBookmarks((prev) => patchStatusInList(prev, target.id, () => updated));
+      setNotifications((prev) =>
+        prev.map((n) =>
+          n.status && n.status.id === target.id ? { ...n, status: updated } : n,
+        ),
+      );
+      setRouteStack((prev) =>
+        prev.map((r) =>
+          r.view === 'thread' && r.status.id === target.id ? { ...r, status: updated } : r,
+        ),
+      );
+      setLastEditedStatus(updated);
+      showToast('Beitrag aktualisiert');
+    },
+    [client, showToast],
+  );
+
+  const handleEditScheduledStatus = useCallback(
+    async (
+      original: ScheduledStatus,
+      payload: CreateStatusPayload,
+      meta: ComposerSubmitMeta,
+    ) => {
+      if (!client) throw new Error('Nicht angemeldet');
+
+      const contentChanged = hasScheduledContentChanges(original, {
+        status: payload.status,
+        spoiler_text: payload.spoiler_text,
+        sensitive: payload.sensitive,
+        visibility: payload.visibility,
+        mediaChanged: meta.mediaChanged,
+      });
+
+      // Fast path: only scheduled_at changed -> use native PUT /api/v1/scheduled_statuses/:id
+      if (!contentChanged && payload.scheduled_at) {
+        if (payload.scheduled_at === original.scheduled_at) {
+          showToast('Keine Änderungen');
+          return;
+        }
+        const updated = await client.updateScheduledStatus(original.id, payload.scheduled_at);
+        setScheduledStatuses((prev) =>
+          sortScheduledStatuses(prev.map((item) => (item.id === original.id ? updated : item))),
+        );
+        showToast(`Neu geplant für ${formatScheduledDateTime(updated.scheduled_at)}`);
+        return;
+      }
+
+      // Full edit or immediate publish: Mastodon cannot mutate scheduled content in-place,
+      // so we create the replacement first and only cancel the original after success.
+      const finalMediaIds: string[] = [];
+      for (const entry of meta.attachments) {
+        if (entry.source === 'new') {
+          finalMediaIds.push(entry.mediaId);
+        } else {
+          const file = await fetchMediaAsFile(entry.media);
+          const uploaded = await client.uploadMedia(
+            file,
+            entry.description.trim() || undefined,
+          );
+          finalMediaIds.push(uploaded.id);
+        }
+      }
+
+      const created = await client.createStatus({
+        status: payload.status,
+        in_reply_to_id: original.params.in_reply_to_id || undefined,
+        visibility: payload.visibility,
+        spoiler_text: payload.spoiler_text,
+        sensitive: payload.sensitive,
+        media_ids: finalMediaIds.length > 0 ? finalMediaIds : undefined,
+        scheduled_at: payload.scheduled_at,
+        language: original.params.language || undefined,
+      });
+
+      try {
+        await client.cancelScheduledStatus(original.id);
+      } catch {
+        // Replacement succeeded; refresh scheduled list to stay in sync with server
+        void loadScheduledStatuses({ silentUnsupported: true });
+      }
+
+      if (isScheduledStatus(created)) {
+        setScheduledStatuses((prev) =>
+          sortScheduledStatuses([
+            created,
+            ...prev.filter((item) => item.id !== original.id && item.id !== created.id),
+          ]),
+        );
+        showToast('Geplanter Beitrag aktualisiert');
+      } else {
+        setScheduledStatuses((prev) => prev.filter((item) => item.id !== original.id));
+        if (!original.params.in_reply_to_id) {
+          setHomeStatuses((prev) => [created, ...prev]);
+        }
+        showToast('Beitrag veröffentlicht');
+      }
+    },
+    [client, loadScheduledStatuses, showToast],
+  );
+
   const handleUpdateScheduledStatus = useCallback(
     async (id: string, scheduledAt: string) => {
       if (!client) throw new Error('Nicht angemeldet');
@@ -1168,10 +1332,7 @@ export function App() {
             id="sidebar-compose-btn"
             type="button"
             className="sidebar-post-btn"
-            onClick={() => {
-              setReplyTarget(null);
-              setComposeModalOpen(true);
-            }}
+            onClick={openNewCompose}
           >
             <span className="post-text-label">Posten</span>
             <span className="post-icon-only">
@@ -1233,13 +1394,11 @@ export function App() {
             onCreatePost={async (payload) => {
               await handleCreateStatus(payload);
             }}
-            onReply={(st) => {
-              setReplyTarget(st);
-              setComposeModalOpen(true);
-            }}
+            onReply={openReplyModal}
             onToggleLike={handleToggleLike}
             onToggleBoost={handleToggleBoost}
             onToggleBookmark={handleToggleBookmark}
+            onEdit={openEditStatusModal}
             onDelete={handleDeleteStatus}
             onOpenThread={(st) => pushRoute({ view: 'thread', status: st })}
             onSelectAccount={(acc) => pushRoute({ view: 'profile', account: acc })}
@@ -1292,10 +1451,7 @@ export function App() {
             error={notifError}
             onRefresh={() => void loadNotifications()}
             onLoadMore={() => void loadMoreNotifications()}
-            onReply={(st) => {
-              setReplyTarget(st);
-              setComposeModalOpen(true);
-            }}
+            onReply={openReplyModal}
             onToggleLike={handleToggleLike}
             onToggleBoost={handleToggleBoost}
             onToggleBookmark={handleToggleBookmark}
@@ -1314,13 +1470,11 @@ export function App() {
             error={bookmarksError}
             onRefresh={() => void loadBookmarks()}
             onLoadMore={() => void loadMoreBookmarks()}
-            onReply={(st) => {
-              setReplyTarget(st);
-              setComposeModalOpen(true);
-            }}
+            onReply={openReplyModal}
             onToggleLike={handleToggleLike}
             onToggleBoost={handleToggleBoost}
             onToggleBookmark={handleToggleBookmark}
+            onEdit={openEditStatusModal}
             onDelete={handleDeleteStatus}
             onOpenThread={(st) => pushRoute({ view: 'thread', status: st })}
             onSelectAccount={(acc) => pushRoute({ view: 'profile', account: acc })}
@@ -1336,12 +1490,10 @@ export function App() {
             error={scheduledError}
             onRefresh={() => void loadScheduledStatuses()}
             onLoadMore={() => void loadMoreScheduledStatuses()}
+            onEdit={openEditScheduledModal}
             onUpdateSchedule={handleUpdateScheduledStatus}
             onCancelSchedule={handleCancelScheduledStatus}
-            onOpenCompose={() => {
-              setReplyTarget(null);
-              setComposeModalOpen(true);
-            }}
+            onOpenCompose={openNewCompose}
           />
         )}
 
@@ -1355,10 +1507,7 @@ export function App() {
             onEnsureRelationships={ensureRelationships}
             onToggleFollow={handleToggleFollow}
             onToggleBlock={handleToggleBlock}
-            onReply={(st) => {
-              setReplyTarget(st);
-              setComposeModalOpen(true);
-            }}
+            onReply={openReplyModal}
             onToggleLike={handleToggleLike}
             onToggleBoost={handleToggleBoost}
             onToggleBookmark={handleToggleBookmark}
@@ -1383,13 +1532,12 @@ export function App() {
               pushRoute({ view: 'follows', account: acc, tab })
             }
             onUpdateProfile={handleUpdateProfile}
-            onReply={(st) => {
-              setReplyTarget(st);
-              setComposeModalOpen(true);
-            }}
+            onReply={openReplyModal}
             onToggleLike={handleToggleLike}
             onToggleBoost={handleToggleBoost}
             onToggleBookmark={handleToggleBookmark}
+            onEdit={openEditStatusModal}
+            lastEditedStatus={lastEditedStatus}
             onDelete={handleDeleteStatus}
             onOpenThread={(st) => pushRoute({ view: 'thread', status: st })}
             onSelectAccount={(acc) => pushRoute({ view: 'profile', account: acc })}
@@ -1422,13 +1570,12 @@ export function App() {
             knownAccounts={knownAccounts}
             onBack={goBack}
             onReplySubmit={handleCreateStatus}
-            onReplyModal={(st) => {
-              setReplyTarget(st);
-              setComposeModalOpen(true);
-            }}
+            onReplyModal={openReplyModal}
             onToggleLike={handleToggleLike}
             onToggleBoost={handleToggleBoost}
             onToggleBookmark={handleToggleBookmark}
+            onEdit={openEditStatusModal}
+            lastEditedStatus={lastEditedStatus}
             onDelete={handleDeleteStatus}
             onOpenThread={(st) => pushRoute({ view: 'thread', status: st })}
             onSelectAccount={(acc) => pushRoute({ view: 'profile', account: acc })}
@@ -1556,16 +1703,13 @@ export function App() {
       <button
         type="button"
         className="mobile-fab"
-        onClick={() => {
-          setReplyTarget(null);
-          setComposeModalOpen(true);
-        }}
+        onClick={openNewCompose}
         aria-label="Neuen Beitrag verfassen"
       >
         <Feather size={22} />
       </button>
 
-      {/* Compose / Reply Modal */}
+      {/* Compose / Reply / Edit Modal */}
       {composeModalOpen && (
         <ComposeModal
           client={client}
@@ -1574,13 +1718,19 @@ export function App() {
           knownHashtags={knownHashtags}
           knownAccounts={knownAccounts}
           replyTo={replyTarget}
+          editStatus={editTarget}
+          editScheduledStatus={editScheduledTarget}
           onClose={() => {
             setComposeModalOpen(false);
             setReplyTarget(null);
+            setEditTarget(null);
+            setEditScheduledTarget(null);
           }}
           onSubmit={async (payload) => {
             await handleCreateStatus(payload);
           }}
+          onSubmitEditStatus={handleEditStatus}
+          onSubmitEditScheduled={handleEditScheduledStatus}
         />
       )}
 

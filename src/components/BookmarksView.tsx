@@ -15,6 +15,7 @@ interface BookmarksViewProps {
   onToggleLike: (status: Status) => Promise<void>;
   onToggleBoost: (status: Status) => Promise<void>;
   onToggleBookmark: (status: Status) => Promise<void>;
+  onEdit?: (status: Status) => void;
   onDelete: (status: Status) => Promise<void>;
   onOpenThread: (status: Status) => void;
   onSelectAccount: (account: Account) => void;
@@ -33,6 +34,7 @@ export function BookmarksView({
   onToggleLike,
   onToggleBoost,
   onToggleBookmark,
+  onEdit,
   onDelete,
   onOpenThread,
   onSelectAccount,
@@ -88,6 +90,7 @@ export function BookmarksView({
               onToggleLike={onToggleLike}
               onToggleBoost={onToggleBoost}
               onToggleBookmark={onToggleBookmark}
+              onEdit={onEdit}
               onDelete={onDelete}
               onOpenThread={onOpenThread}
               onSelectAccount={onSelectAccount}
