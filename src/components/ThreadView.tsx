@@ -26,6 +26,8 @@ interface ThreadViewProps {
   onToggleLike: (status: Status) => Promise<void>;
   onToggleBoost: (status: Status) => Promise<void>;
   onToggleBookmark: (status: Status) => Promise<void>;
+  onEdit?: (status: Status) => void;
+  lastEditedStatus?: Status | null;
   onDelete: (status: Status) => Promise<void>;
   onOpenThread: (status: Status) => void;
   onSelectAccount: (account: Account) => void;
@@ -44,6 +46,8 @@ export function ThreadView({
   onToggleLike,
   onToggleBoost,
   onToggleBookmark,
+  onEdit,
+  lastEditedStatus,
   onDelete,
   onOpenThread,
   onSelectAccount,
@@ -61,6 +65,17 @@ export function ThreadView({
       }),
     [focalStatus, ancestors, descendants, knownAccounts],
   );
+
+  useEffect(() => {
+    if (!lastEditedStatus) return;
+    setFocalStatus((prev) => (prev.id === lastEditedStatus.id ? lastEditedStatus : prev));
+    setAncestors((prev) =>
+      prev.map((s) => (s.id === lastEditedStatus.id ? lastEditedStatus : s)),
+    );
+    setDescendants((prev) =>
+      prev.map((s) => (s.id === lastEditedStatus.id ? lastEditedStatus : s)),
+    );
+  }, [lastEditedStatus]);
 
   useEffect(() => {
     setFocalStatus(initialStatus);
@@ -152,6 +167,7 @@ export function ThreadView({
           onToggleLike={handleLike}
           onToggleBoost={handleBoost}
           onToggleBookmark={handleBookmark}
+          onEdit={onEdit}
           onDelete={onDelete}
           onOpenThread={onOpenThread}
           onSelectAccount={onSelectAccount}
@@ -167,6 +183,7 @@ export function ThreadView({
         onToggleLike={handleLike}
         onToggleBoost={handleBoost}
         onToggleBookmark={handleBookmark}
+        onEdit={onEdit}
         onDelete={async (st) => {
           await onDelete(st);
           onBack();
@@ -214,6 +231,7 @@ export function ThreadView({
             onToggleLike={handleLike}
             onToggleBoost={handleBoost}
             onToggleBookmark={handleBookmark}
+            onEdit={onEdit}
             onDelete={async (st) => {
               await onDelete(st);
               setDescendants((prev) => prev.filter((item) => item.id !== st.id));

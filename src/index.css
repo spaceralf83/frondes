@@ -1963,6 +1963,18 @@ select {
   background: var(--danger-soft);
 }
 
+.status-owner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.status-edited-label {
+  color: var(--text-secondary);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
 .focal-meta {
   margin-top: 12px;
   padding: 12px 0;

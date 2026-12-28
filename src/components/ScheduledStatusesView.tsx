@@ -6,6 +6,7 @@ import {
   Clock,
   Film,
   Music,
+  Pencil,
   RefreshCw,
   Trash2,
   X,
@@ -35,6 +36,7 @@ interface ScheduledStatusesViewProps {
   error: string | null;
   onRefresh: () => void;
   onLoadMore: () => void;
+  onEdit: (status: ScheduledStatus) => void;
   onUpdateSchedule: (id: string, scheduledAt: string) => Promise<void>;
   onCancelSchedule: (id: string) => Promise<void>;
   onOpenCompose: () => void;
@@ -48,6 +50,7 @@ export function ScheduledStatusesView({
   error,
   onRefresh,
   onLoadMore,
+  onEdit,
   onUpdateSchedule,
   onCancelSchedule,
   onOpenCompose,
@@ -328,15 +331,27 @@ export function ScheduledStatusesView({
 
                 <div className="scheduled-card-actions">
                   {!isEditing && (
-                    <button
-                      type="button"
-                      className="composer-tool-btn"
-                      onClick={() => startEditing(item)}
-                      disabled={isDeleting}
-                    >
-                      <Clock size={14} />
-                      <span>Zeit ändern</span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="composer-tool-btn"
+                        onClick={() => onEdit(item)}
+                        disabled={isDeleting || isSaving}
+                      >
+                        <Pencil size={14} />
+                        <span>Bearbeiten</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        className="composer-tool-btn"
+                        onClick={() => startEditing(item)}
+                        disabled={isDeleting}
+                      >
+                        <Clock size={14} />
+                        <span>Zeit ändern</span>
+                      </button>
+                    </>
                   )}
 
                   <button

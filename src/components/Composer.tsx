@@ -25,10 +25,13 @@ import type { FediverseClient } from '../api/client';
 import type {
   Account,
   CreateStatusPayload,
+  EditStatusMediaAttribute,
+  MediaAttachment,
   Status,
   StatusTag,
   StatusVisibility,
 } from '../types/mastodon';
+import { buildMediaAttributes } from '../utils/editStatus';
 import { formatCount, getDisplayName } from '../utils/format';
 import {
   getActiveHashtagAtCursor,
@@ -55,12 +58,34 @@ import {
 const MAX_ATTACHMENTS = 4;
 const MAX_ALT_TEXT_LENGTH = 1500;
 
-interface DraftAttachment {
-  id: string;
-  file: File;
-  previewUrl: string;
-  kind: 'image' | 'video' | 'audio';
-  description: string;
+type DraftAttachment =
+  | {
+      id: string;
+      source: 'new';
+      file: File;
+      previewUrl: string;
+      kind: 'image' | 'video' | 'audio';
+      name: string;
+      description: string;
+    }
+  | {
+      id: string;
+      source: 'existing';
+      mediaId: string;
+      media: MediaAttachment;
+      previewUrl: string;
+      kind: 'image' | 'video' | 'audio';
+      name: string;
+      description: string;
+    };
+
+export interface ComposerSubmitMeta {
+  mediaAttributes: EditStatusMediaAttribute[];
+  mediaChanged: boolean;
+  attachments: Array<
+    | { source: 'existing'; media: MediaAttachment; description: string }
+    | { source: 'new'; mediaId: string }
+  >;
 }
 
 interface ComposerProps {
@@ -70,11 +95,20 @@ interface ComposerProps {
   knownHashtags?: StatusTag[];
   knownAccounts?: Account[];
   replyTo?: Status | null;
+  initialText?: string;
+  initialSpoilerText?: string;
+  initialVisibility?: StatusVisibility;
+  initialScheduledAt?: string | null;
+  initialMedia?: MediaAttachment[];
+  allowSchedule?: boolean;
+  allowVisibilityChange?: boolean;
+  resetOnSubmit?: boolean;
   placeholder?: string;
   submitLabel?: string;
+  scheduleSubmitLabel?: string;
   autoFocus?: boolean;
   constrainHeight?: boolean;
-  onSubmit: (payload: CreateStatusPayload) => Promise<void>;
+  onSubmit: (payload: CreateStatusPayload, meta: ComposerSubmitMeta) => Promise<void>;
 }
 
 const VISIBILITY_LABELS: Record<StatusVisibility, string> = {
@@ -84,6 +118,26 @@ const VISIBILITY_LABELS: Record<StatusVisibility, string> = {
   direct: 'Direkt',
 };
 
+function mediaAttachmentToDraft(media: MediaAttachment): DraftAttachment {
+  const kind: DraftAttachment['kind'] =
+    media.type === 'video' || media.type === 'gifv'
+      ? 'video'
+      : media.type === 'audio'
+        ? 'audio'
+        : 'image';
+  const name = kind === 'video' ? 'Video' : kind === 'audio' ? 'Audio' : 'Bild';
+  return {
+    id: `existing-${media.id}`,
+    source: 'existing',
+    mediaId: media.id,
+    media,
+    previewUrl: media.preview_url || media.url,
+    kind,
+    name,
+    description: media.description || '',
+  };
+}
+
 export function Composer({
   client,
   currentUser,
@@ -91,26 +145,48 @@ export function Composer({
   knownHashtags = [],
   knownAccounts = [],
   replyTo,
+  initialText,
+  initialSpoilerText,
+  initialVisibility,
+  initialScheduledAt,
+  initialMedia = [],
+  allowSchedule = true,
+  allowVisibilityChange = true,
+  resetOnSubmit = true,
   placeholder = 'Was passiert gerade?',
   submitLabel = 'Posten',
+  scheduleSubmitLabel,
   autoFocus = false,
   constrainHeight = false,
   onSubmit,
 }: ComposerProps) {
   const initialMention =
     replyTo && replyTo.account.id !== currentUser.id ? `@${replyTo.account.acct} ` : '';
+  const startingText = initialText !== undefined ? initialText : initialMention;
+  const startingSpoiler =
+    initialSpoilerText !== undefined ? initialSpoilerText : replyTo?.spoiler_text || '';
   const minHeight = replyTo ? 80 : 60;
 
-  const [text, setText] = useState(initialMention);
-  const [cursorPos, setCursorPos] = useState(initialMention.length);
-  const [showCw, setShowCw] = useState(Boolean(replyTo?.spoiler_text));
-  const [spoilerText, setSpoilerText] = useState(replyTo?.spoiler_text || '');
+  const [text, setText] = useState(startingText);
+  const [cursorPos, setCursorPos] = useState(startingText.length);
+  const [showCw, setShowCw] = useState(Boolean(startingSpoiler));
+  const [spoilerText, setSpoilerText] = useState(startingSpoiler);
   const [visibility, setVisibility] = useState<StatusVisibility>(
-    replyTo?.visibility || 'public',
+    initialVisibility || replyTo?.visibility || 'public',
   );
-  const [showSchedule, setShowSchedule] = useState(false);
-  const [scheduledInput, setScheduledInput] = useState('');
-  const [attachments, setAttachments] = useState<DraftAttachment[]>([]);
+  const [showSchedule, setShowSchedule] = useState(
+    Boolean(allowSchedule && initialScheduledAt),
+  );
+  const [scheduledInput, setScheduledInput] = useState(() => {
+    if (!allowSchedule || !initialScheduledAt) return '';
+    const parsed = new Date(initialScheduledAt);
+    return toLocalDateTimeInputValue(
+      Number.isNaN(parsed.getTime()) ? getMinScheduledDate() : parsed,
+    );
+  });
+  const [attachments, setAttachments] = useState<DraftAttachment[]>(() =>
+    initialMedia.map(mediaAttachmentToDraft),
+  );
   const [submitting, setSubmitting] = useState(false);
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -138,7 +214,9 @@ export function Composer({
   useEffect(() => {
     return () => {
       for (const item of attachmentsRef.current) {
-        URL.revokeObjectURL(item.previewUrl);
+        if (item.source === 'new') {
+          URL.revokeObjectURL(item.previewUrl);
+        }
       }
     };
   }, []);
@@ -413,9 +491,11 @@ export function Composer({
 
       accepted.push({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        source: 'new',
         file,
         previewUrl: URL.createObjectURL(file),
         kind,
+        name: file.name,
         description: '',
       });
     }
@@ -456,7 +536,7 @@ export function Composer({
   function removeAttachment(id: string) {
     setAttachments((prev) => {
       const target = prev.find((item) => item.id === id);
-      if (target) {
+      if (target && target.source === 'new') {
         URL.revokeObjectURL(target.previewUrl);
       }
       return prev.filter((item) => item.id !== id);
@@ -523,6 +603,7 @@ export function Composer({
   const minScheduledInput = showSchedule ? toLocalDateTimeInputValue(getMinScheduledDate()) : '';
 
   function handleToggleSchedule() {
+    if (!allowSchedule) return;
     setShowSchedule((prev) => {
       const next = !prev;
       if (next && !scheduledInput) {
@@ -537,16 +618,29 @@ export function Composer({
   }
 
   function applySchedulePreset(date: Date) {
+    if (!allowSchedule) return;
     setShowSchedule(true);
     setScheduledInput(toLocalDateTimeInputValue(date));
     setError(null);
+  }
+
+  function hasMediaChanged(): boolean {
+    if (attachments.length !== initialMedia.length) return true;
+    for (let i = 0; i < attachments.length; i += 1) {
+      const current = attachments[i];
+      const initial = initialMedia[i];
+      if (current.source !== 'existing') return true;
+      if (current.mediaId !== initial.id) return true;
+      if (current.description.trim() !== (initial.description || '').trim()) return true;
+    }
+    return false;
   }
 
   async function submitPost() {
     if (isEmpty || isOver || submitting) return;
 
     let scheduledAtIso: string | undefined;
-    if (showSchedule) {
+    if (allowSchedule && showSchedule) {
       const liveValidation = validateScheduledAt(scheduledInput);
       if (!liveValidation.valid) {
         setError(liveValidation.error);
@@ -558,48 +652,81 @@ export function Composer({
     setSubmitting(true);
     setError(null);
     try {
-      let mediaIds: string[] | undefined;
+      const hasNewFiles = attachments.some((item) => item.source === 'new');
+      if (hasNewFiles && !client) {
+        throw new Error('Medien-Upload ist derzeit nicht verfügbar.');
+      }
 
-      if (attachments.length > 0) {
-        if (!client) {
-          throw new Error('Medien-Upload ist derzeit nicht verfügbar.');
-        }
+      const mediaIds: string[] = [];
+      const existingForAttributes: Array<{ id: string; description: string }> = [];
+      const submittedAttachments: ComposerSubmitMeta['attachments'] = [];
+
+      if (hasNewFiles) {
         setUploadingMedia(true);
-        mediaIds = [];
-        for (const item of attachments) {
-          const uploaded = await client.uploadMedia(
+      }
+
+      for (const item of attachments) {
+        if (item.source === 'existing') {
+          mediaIds.push(item.mediaId);
+          existingForAttributes.push({
+            id: item.mediaId,
+            description: item.description,
+          });
+          submittedAttachments.push({
+            source: 'existing',
+            media: item.media,
+            description: item.description,
+          });
+        } else {
+          const uploaded = await client!.uploadMedia(
             item.file,
             item.description.trim() || undefined,
           );
           mediaIds.push(uploaded.id);
+          submittedAttachments.push({
+            source: 'new',
+            mediaId: uploaded.id,
+          });
         }
-        setUploadingMedia(false);
       }
 
-      await onSubmit({
-        status: text.trim(),
-        in_reply_to_id: replyTo?.id,
-        visibility,
-        spoiler_text: showCw && spoilerText.trim() ? spoilerText.trim() : undefined,
-        sensitive: showCw && spoilerText.trim().length > 0,
-        media_ids: mediaIds,
-        scheduled_at: scheduledAtIso,
-      });
+      setUploadingMedia(false);
 
-      for (const item of attachments) {
-        URL.revokeObjectURL(item.previewUrl);
-      }
-      setAttachments([]);
-      setText(replyTo ? initialMention : '');
-      setCursorPos(replyTo ? initialMention.length : 0);
-      setRemoteTags([]);
-      setRemoteAccounts([]);
-      setDismissedTokenKey(null);
-      setShowSchedule(false);
-      setScheduledInput('');
-      if (!replyTo) {
-        setSpoilerText('');
-        setShowCw(false);
+      await onSubmit(
+        {
+          status: text.trim(),
+          in_reply_to_id: replyTo?.id,
+          visibility,
+          spoiler_text: showCw && spoilerText.trim() ? spoilerText.trim() : undefined,
+          sensitive: showCw && spoilerText.trim().length > 0,
+          media_ids: mediaIds.length > 0 ? mediaIds : undefined,
+          scheduled_at: scheduledAtIso,
+        },
+        {
+          mediaAttributes: buildMediaAttributes(existingForAttributes),
+          mediaChanged: hasMediaChanged(),
+          attachments: submittedAttachments,
+        },
+      );
+
+      if (resetOnSubmit) {
+        for (const item of attachments) {
+          if (item.source === 'new') {
+            URL.revokeObjectURL(item.previewUrl);
+          }
+        }
+        setAttachments([]);
+        setText(replyTo ? initialMention : '');
+        setCursorPos(replyTo ? initialMention.length : 0);
+        setRemoteTags([]);
+        setRemoteAccounts([]);
+        setDismissedTokenKey(null);
+        setShowSchedule(false);
+        setScheduledInput('');
+        if (!replyTo) {
+          setSpoilerText('');
+          setShowCw(false);
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Post konnte nicht gesendet werden.');
@@ -859,7 +986,7 @@ export function Composer({
                   {item.kind === 'image' ? (
                     <img
                       src={item.previewUrl}
-                      alt={item.description || item.file.name}
+                      alt={item.description || item.name}
                       className="composer-attachment-media"
                     />
                   ) : item.kind === 'video' ? (
@@ -884,8 +1011,8 @@ export function Composer({
 
                 <div className="composer-attachment-meta">
                   <div className="composer-attachment-header">
-                    <span className="composer-attachment-name" title={item.file.name}>
-                      {item.file.name}
+                    <span className="composer-attachment-name" title={item.name}>
+                      {item.name}
                     </span>
                     <button
                       type="button"
@@ -921,7 +1048,7 @@ export function Composer({
           </div>
         )}
 
-        {showSchedule && (
+        {allowSchedule && showSchedule && (
           <div className="composer-schedule-panel" aria-label="Zeitgesteuerte Veröffentlichung">
             <div className="composer-schedule-header">
               <span className="composer-schedule-title">
@@ -1046,23 +1173,31 @@ export function Composer({
               <span>CW</span>
             </button>
 
-            <button
-              type="button"
-              className={`composer-tool-btn ${showSchedule ? 'active' : ''}`}
-              onClick={handleToggleSchedule}
-              disabled={submitting}
-              title="Beitrag für später planen"
-              aria-label="Zeitgesteuert veröffentlichen"
-              aria-pressed={showSchedule}
-            >
-              <CalendarClock size={15} />
-              <span>Planen</span>
-            </button>
+            {allowSchedule && (
+              <button
+                type="button"
+                className={`composer-tool-btn ${showSchedule ? 'active' : ''}`}
+                onClick={handleToggleSchedule}
+                disabled={submitting}
+                title="Beitrag für später planen"
+                aria-label="Zeitgesteuert veröffentlichen"
+                aria-pressed={showSchedule}
+              >
+                <CalendarClock size={15} />
+                <span>Planen</span>
+              </button>
+            )}
 
             <select
               className="visibility-select"
               value={visibility}
               onChange={(e) => setVisibility(e.target.value as StatusVisibility)}
+              disabled={!allowVisibilityChange || submitting}
+              title={
+                allowVisibilityChange
+                  ? 'Sichtbarkeit auswählen'
+                  : 'Sichtbarkeit kann beim Bearbeiten nicht geändert werden'
+              }
               aria-label="Sichtbarkeit"
             >
               {(Object.keys(VISIBILITY_LABELS) as StatusVisibility[]).map((vis) => (
@@ -1081,7 +1216,7 @@ export function Composer({
                 isEmpty ||
                 isOver ||
                 submitting ||
-                Boolean(showSchedule && scheduleValidation && !scheduleValidation.valid)
+                Boolean(allowSchedule && showSchedule && scheduleValidation && !scheduleValidation.valid)
               }
             >
               {submitting ? (
@@ -1089,10 +1224,10 @@ export function Composer({
                   <span className="spinner" style={{ width: 15, height: 15, borderWidth: 2 }} />
                   {uploadingMedia && <span>Lädt hoch…</span>}
                 </>
-              ) : showSchedule ? (
+              ) : allowSchedule && showSchedule ? (
                 <>
                   <CalendarClock size={14} />
-                  <span>{replyTo ? 'Antwort planen' : 'Planen'}</span>
+                  <span>{scheduleSubmitLabel || (replyTo ? 'Antwort planen' : 'Planen')}</span>
                 </>
               ) : (
                 <>
