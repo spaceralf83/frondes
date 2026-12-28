@@ -1580,7 +1580,6 @@ export function App() {
             knownAccounts={knownAccounts}
             onBack={goBack}
             onReplySubmit={handleCreateStatus}
-            onReplyModal={openReplyModal}
             onToggleLike={handleToggleLike}
             onToggleBoost={handleToggleBoost}
             onToggleBookmark={handleToggleBookmark}
