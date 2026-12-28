@@ -30,6 +30,7 @@ interface HomeViewProps {
   onDelete: (status: Status) => Promise<void>;
   onOpenThread: (status: Status) => void;
   onSelectAccount: (account: Account) => void;
+  onSelectHashtag?: (hashtag: string, posterInstanceUrl?: string) => void;
 }
 
 export function HomeView({
@@ -57,6 +58,7 @@ export function HomeView({
   onDelete,
   onOpenThread,
   onSelectAccount,
+  onSelectHashtag,
 }: HomeViewProps) {
   return (
     <section aria-label="Home Timeline">
@@ -137,6 +139,7 @@ export function HomeView({
               onDelete={onDelete}
               onOpenThread={onOpenThread}
               onSelectAccount={onSelectAccount}
+              onSelectHashtag={onSelectHashtag}
             />
           ))}
 

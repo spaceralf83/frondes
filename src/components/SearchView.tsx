@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, Search, X } from 'lucide-react';
 import type { FediverseClient } from '../api/client';
 import {
   fetchTagTimelines,
@@ -8,6 +8,11 @@ import {
   type TrendInstanceError,
 } from '../api/trends';
 import type { Account, Relationship, Status } from '../types/mastodon';
+import {
+  getHashtagTimelineInstances,
+  mergeHashtagTimeline,
+  type HashtagTimelineContext,
+} from '../utils/hashtagTimeline';
 import { getTrendInstanceHost } from '../utils/trendInstances';
 import {
   filterFollowedStatuses,
@@ -26,7 +31,10 @@ interface SearchViewProps {
   currentUser: Account;
   initialQuery?: string;
   trend?: AggregatedTrend;
+  hashtagContext?: HashtagTimelineContext;
+  configuredInstances?: string[];
   relationships: Record<string, Relationship>;
+  onBack?: () => void;
   onEnsureRelationships: (ids: string[]) => Promise<void>;
   onToggleFollow: (accountId: string, currentlyFollowing: boolean) => Promise<void>;
   onToggleBlock: (accountId: string, currentlyBlocking: boolean) => Promise<void>;
@@ -36,6 +44,7 @@ interface SearchViewProps {
   onToggleBookmark: (status: Status) => Promise<void>;
   onOpenThread: (status: Status) => void;
   onSelectAccount: (account: Account) => void;
+  onSelectHashtag?: (hashtag: string, posterInstanceUrl?: string) => void;
   onShowToast?: (message: string) => void;
 }
 
@@ -61,7 +70,10 @@ export function SearchView({
   currentUser,
   initialQuery = '',
   trend,
+  hashtagContext,
+  configuredInstances = [],
   relationships,
+  onBack,
   onEnsureRelationships,
   onToggleFollow,
   onToggleBlock,
@@ -71,6 +83,7 @@ export function SearchView({
   onToggleBookmark,
   onOpenThread,
   onSelectAccount,
+  onSelectHashtag,
   onShowToast,
 }: SearchViewProps) {
   const [query, setQuery] = useState(initialQuery);
@@ -93,9 +106,32 @@ export function SearchView({
     trend && normalizedQuery === trend.name.trim().replace(/^#+/, '').toLowerCase()
       ? trend
       : undefined;
+  const activeHashtag =
+    !activeTrend &&
+    hashtagContext &&
+    normalizedQuery === hashtagContext.name.trim().replace(/^#+/, '').toLowerCase()
+      ? hashtagContext
+      : undefined;
   const alternativeInstances = activeTrend
     ? getAlternativeTrendInstances(activeTrend, client.instanceUrl)
     : [];
+  const configuredInstancesKey = configuredInstances.join('|');
+  const hashtagExternalInstances = useMemo(
+    () =>
+      activeHashtag
+        ? getHashtagTimelineInstances(
+            configuredInstancesKey ? configuredInstancesKey.split('|') : [],
+            client.instanceUrl,
+            activeHashtag.posterInstanceUrl,
+          )
+        : [],
+    [activeHashtag, configuredInstancesKey, client.instanceUrl],
+  );
+  const combinedHashtagItems = useMemo(
+    () =>
+      activeHashtag ? mergeHashtagTimeline(statuses, externalStatuses) : [],
+    [activeHashtag, statuses, externalStatuses],
+  );
 
   useEffect(() => {
     setQuery(initialQuery);
@@ -119,6 +155,7 @@ export function SearchView({
 
     let cancelled = false;
     let controller: AbortController | null = null;
+    const delayMs = activeHashtag || activeTrend ? 0 : 320;
     const timer = window.setTimeout(async () => {
       const requestController = new AbortController();
       controller = requestController;
@@ -132,6 +169,50 @@ export function SearchView({
       setError(null);
 
       try {
+        if (activeHashtag) {
+          const [accountSearchResult, localTagStatuses, externalTagResult] =
+            await Promise.all([
+              client
+                .search(trimmed, 'accounts', true)
+                .catch(() => ({ accounts: [], statuses: [], hashtags: [] })),
+              client
+                .getTagTimeline(activeHashtag.name, undefined, 20)
+                .then((page) => page.items)
+                .catch(async () => {
+                  try {
+                    const fallbackSearch = await client.search(
+                      trimmed,
+                      'statuses',
+                      true,
+                    );
+                    return fallbackSearch.statuses;
+                  } catch {
+                    return [] as Status[];
+                  }
+                }),
+              hashtagExternalInstances.length > 0
+                ? fetchTagTimelines(
+                    hashtagExternalInstances,
+                    activeHashtag.name,
+                    requestController.signal,
+                  )
+                : Promise.resolve({ statuses: [], errors: [] }),
+            ]);
+
+          if (cancelled) return;
+          setAccounts(accountSearchResult.accounts);
+          setStatuses(localTagStatuses);
+          setExternalStatuses(externalTagResult.statuses);
+          setExternalErrors(externalTagResult.errors);
+          setHasSearched(true);
+          if (accountSearchResult.accounts.length > 0) {
+            void onEnsureRelationships(
+              accountSearchResult.accounts.map((account) => account.id),
+            );
+          }
+          return;
+        }
+
         const res = await client.search(trimmed, undefined, true);
         if (cancelled) return;
 
@@ -186,14 +267,21 @@ export function SearchView({
           setFallbackLoading(false);
         }
       }
-    }, 320);
+    }, delayMs);
 
     return () => {
       cancelled = true;
       controller?.abort();
       window.clearTimeout(timer);
     };
-  }, [query, client, activeTrend, onEnsureRelationships]);
+  }, [
+    query,
+    client,
+    activeTrend,
+    activeHashtag,
+    hashtagExternalInstances,
+    onEnsureRelationships,
+  ]);
 
   async function withResolving(key: string, task: () => Promise<void>) {
     setResolvingKeys((previous) => ({ ...previous, [key]: true }));
@@ -408,18 +496,61 @@ export function SearchView({
         }}
         onOpenThread={onOpenThread}
         onSelectAccount={onSelectAccount}
+        onSelectHashtag={onSelectHashtag}
       />
     );
   }
 
-  const resultCount = activeTrend
-    ? statuses.length + externalStatuses.length
-    : statuses.length;
+  function renderExternalStatusCard(item: SourcedStatus, keyOverride?: string) {
+    const key = keyOverride ?? getExternalStatusKey(item);
+    const resolved = resolvedStatuses[key];
+    const displayedStatus = resolved
+      ? item.status.reblog
+        ? { ...item.status, reblog: resolved }
+        : resolved
+      : item.status;
+    return (
+      <StatusCard
+        key={key}
+        status={displayedStatus}
+        sourceServer={getTrendInstanceHost(item.sourceInstanceUrl)}
+        resolving={Boolean(resolvingKeys[key])}
+        currentUserId={currentUser.id}
+        onReply={() => handleExternalReply(item, key)}
+        onToggleLike={() => handleExternalToggleLike(item, key)}
+        onToggleBoost={() => handleExternalToggleBoost(item, key)}
+        onToggleBookmark={() => handleExternalToggleBookmark(item, key)}
+        onOpenThread={() => handleExternalOpenThread(item, key)}
+        onSelectAccount={(account) =>
+          handleExternalSelectAccount(item, key, account)
+        }
+        onSelectHashtag={onSelectHashtag}
+      />
+    );
+  }
+
+  const resultCount = activeHashtag
+    ? combinedHashtagItems.length
+    : activeTrend
+      ? statuses.length + externalStatuses.length
+      : statuses.length;
+  const ownInstanceHost = getTrendInstanceHost(client.instanceUrl);
+  const hashtagExternalHosts = hashtagExternalInstances.map(getTrendInstanceHost);
 
   return (
     <section aria-label="Suche">
       <header className="sticky-header">
         <div className="header-bar" style={{ gap: 10 }}>
+          {onBack && (
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={onBack}
+              aria-label="Zurück"
+            >
+              <ArrowLeft size={20} />
+            </button>
+          )}
           <div className="search-box" style={{ flex: 1 }}>
             <Search size={17} className="search-box-icon" />
             <input
@@ -429,7 +560,7 @@ export function SearchView({
               placeholder="Accounts (@user@server) oder Beiträge suchen…"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              autoFocus
+              autoFocus={!initialQuery.trim()}
             />
             {query && (
               <button
@@ -461,7 +592,8 @@ export function SearchView({
             className={`tab-btn ${tab === 'statuses' ? 'active' : ''}`}
             onClick={() => setTab('statuses')}
           >
-            {activeTrend ? 'Hashtag' : 'Beiträge'} {hasSearched ? `(${resultCount})` : ''}
+            {activeTrend || activeHashtag ? 'Hashtag' : 'Beiträge'}{' '}
+            {hasSearched ? `(${resultCount})` : ''}
           </button>
         </div>
       </header>
@@ -478,9 +610,11 @@ export function SearchView({
         <div className="loading-center search-loading" role="status">
           <span className="spinner" />
           <span>
-            {fallbackLoading
-              ? 'Keine Treffer bei gefolgten Accounts – andere Quellserver werden durchsucht…'
-              : 'Suche läuft…'}
+            {activeHashtag
+              ? 'Kombinierte Hashtag-Timeline wird geladen…'
+              : fallbackLoading
+                ? 'Keine Treffer bei gefolgten Accounts – andere Quellserver werden durchsucht…'
+                : 'Suche läuft…'}
           </span>
         </div>
       ) : !hasSearched ? (
@@ -510,6 +644,44 @@ export function SearchView({
             />
           ))
         )
+      ) : activeHashtag ? (
+        <div className="trending-search-results">
+          <div className="alert-box alert-info trending-search-info">
+            <strong>Kombinierte Hashtag-Timeline für #{activeHashtag.name}</strong>
+            <span>
+              {hashtagExternalHosts.length > 0
+                ? `Föderierte Beiträge von ${ownInstanceHost} kombiniert mit externen Timelines (${hashtagExternalHosts.join(', ')}).`
+                : `Föderierte Beiträge von ${ownInstanceHost}. Weitere Server kannst du in den Einstellungen für Trending & Hashtags konfigurieren.`}
+            </span>
+          </div>
+
+          {externalErrors.length > 0 && (
+            <div className="trending-external-errors" role="alert">
+              {externalErrors.map((externalError) => (
+                <div className="alert-box alert-error" key={externalError.instanceUrl}>
+                  <strong>{getTrendInstanceHost(externalError.instanceUrl)}</strong>
+                  <span>{externalError.message}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {combinedHashtagItems.length > 0 ? (
+            combinedHashtagItems.map((entry) =>
+              entry.kind === 'local'
+                ? renderStatusCard(entry.status)
+                : renderExternalStatusCard(entry.item, entry.key),
+            )
+          ) : (
+            <div className="empty-state">
+              <h2>Keine Beiträge zu #{activeHashtag.name} gefunden</h2>
+              <p>
+                Weder dein Server noch die abgefragten externen Server haben aktuell öffentliche
+                Beiträge zu diesem Hashtag geliefert.
+              </p>
+            </div>
+          )}
+        </div>
       ) : activeTrend ? (
         <div className="trending-search-results">
           <div className="alert-box alert-info trending-search-info">
@@ -545,32 +717,7 @@ export function SearchView({
               )}
 
               {externalStatuses.length > 0 ? (
-                externalStatuses.map((item) => {
-                  const key = getExternalStatusKey(item);
-                  const resolved = resolvedStatuses[key];
-                  const displayedStatus = resolved
-                    ? item.status.reblog
-                      ? { ...item.status, reblog: resolved }
-                      : resolved
-                    : item.status;
-                  return (
-                    <StatusCard
-                      key={key}
-                      status={displayedStatus}
-                      sourceServer={getTrendInstanceHost(item.sourceInstanceUrl)}
-                      resolving={Boolean(resolvingKeys[key])}
-                      currentUserId={currentUser.id}
-                      onReply={() => handleExternalReply(item, key)}
-                      onToggleLike={() => handleExternalToggleLike(item, key)}
-                      onToggleBoost={() => handleExternalToggleBoost(item, key)}
-                      onToggleBookmark={() => handleExternalToggleBookmark(item, key)}
-                      onOpenThread={() => handleExternalOpenThread(item, key)}
-                      onSelectAccount={(account) =>
-                        handleExternalSelectAccount(item, key, account)
-                      }
-                    />
-                  );
-                })
+                externalStatuses.map((item) => renderExternalStatusCard(item))
               ) : (
                 <div className="empty-state">
                   <h2>Keine weiteren Beiträge gefunden</h2>

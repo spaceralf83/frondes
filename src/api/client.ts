@@ -31,6 +31,11 @@ export interface FediverseClient {
     limit?: number,
     sinceId?: string,
   ): Promise<PageResult<Status>>;
+  getTagTimeline(
+    hashtag: string,
+    maxId?: string,
+    limit?: number,
+  ): Promise<PageResult<Status>>;
   getNotifications(
     maxId?: string,
     types?: string[],
@@ -236,6 +241,24 @@ export class MastodonClient implements FediverseClient {
     if (sinceId) params.set('since_id', sinceId);
     const { data, response } = await this.request<Status[]>(
       `/api/v1/timelines/home?${params.toString()}`,
+    );
+    return {
+      items: data,
+      nextMaxId: parseNextMaxId(response.headers.get('Link'), data, limit),
+    };
+  }
+
+  async getTagTimeline(
+    hashtag: string,
+    maxId?: string,
+    limit = 20,
+  ): Promise<PageResult<Status>> {
+    const cleaned = hashtag.trim().replace(/^#+/, '');
+    if (!cleaned) return { items: [], nextMaxId: null };
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (maxId) params.set('max_id', maxId);
+    const { data, response } = await this.request<Status[]>(
+      `/api/v1/timelines/tag/${encodeURIComponent(cleaned)}?${params.toString()}`,
     );
     return {
       items: data,

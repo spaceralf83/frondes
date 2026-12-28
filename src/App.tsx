@@ -59,6 +59,7 @@ import type {
 import { fetchMediaAsFile, hasScheduledContentChanges } from './utils/editStatus';
 import { removeAccountStatuses } from './utils/accountActions';
 import { extractHashtagsFromStatuses } from './utils/hashtags';
+import type { HashtagTimelineContext } from './utils/hashtagTimeline';
 import { extractKnownAccounts } from './utils/mentions';
 import {
   formatScheduledDateTime,
@@ -94,7 +95,12 @@ type Route =
   | { view: 'settings' }
   | { view: 'bookmarks' }
   | { view: 'scheduled' }
-  | { view: 'search'; query: string; trend?: AggregatedTrend }
+  | {
+      view: 'search';
+      query: string;
+      trend?: AggregatedTrend;
+      hashtagContext?: HashtagTimelineContext;
+    }
   | { view: 'profile'; account: Account }
   | { view: 'follows'; account: Account; tab: FollowListTab }
   | { view: 'thread'; status: Status };
@@ -402,6 +408,22 @@ export function App() {
     }
     setRouteStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : [{ view: 'home' }]));
   }, [currentRoute.view, routeStack]);
+
+  const handleSelectHashtag = useCallback(
+    (hashtag: string, posterInstanceUrl?: string) => {
+      const cleaned = hashtag.trim().replace(/^#+/, '');
+      if (!cleaned) return;
+      pushRoute({
+        view: 'search',
+        query: `#${cleaned}`,
+        hashtagContext: {
+          name: cleaned,
+          posterInstanceUrl,
+        },
+      });
+    },
+    [pushRoute],
+  );
 
   // Data loaders
   const loadHomeTimeline = useCallback(async () => {
@@ -1526,6 +1548,7 @@ export function App() {
             onDelete={handleDeleteStatus}
             onOpenThread={(st) => pushRoute({ view: 'thread', status: st })}
             onSelectAccount={(acc) => pushRoute({ view: 'profile', account: acc })}
+            onSelectHashtag={handleSelectHashtag}
           />
         )}
 
@@ -1589,6 +1612,7 @@ export function App() {
             onToggleBookmark={handleToggleBookmark}
             onOpenThread={(st) => pushRoute({ view: 'thread', status: st })}
             onSelectAccount={(acc) => pushRoute({ view: 'profile', account: acc })}
+            onSelectHashtag={handleSelectHashtag}
           />
         )}
 
@@ -1611,6 +1635,7 @@ export function App() {
             onDelete={handleDeleteStatus}
             onOpenThread={(st) => pushRoute({ view: 'thread', status: st })}
             onSelectAccount={(acc) => pushRoute({ view: 'profile', account: acc })}
+            onSelectHashtag={handleSelectHashtag}
           />
         )}
 
@@ -1637,7 +1662,10 @@ export function App() {
             currentUser={currentUser}
             initialQuery={currentRoute.query}
             trend={currentRoute.trend}
+            hashtagContext={currentRoute.hashtagContext}
+            configuredInstances={trendInstances}
             relationships={relationships}
+            onBack={routeStack.length > 1 ? goBack : undefined}
             onEnsureRelationships={ensureRelationships}
             onToggleFollow={handleToggleFollow}
             onToggleBlock={handleToggleBlock}
@@ -1647,6 +1675,7 @@ export function App() {
             onToggleBookmark={handleToggleBookmark}
             onOpenThread={(st) => pushRoute({ view: 'thread', status: st })}
             onSelectAccount={(acc) => pushRoute({ view: 'profile', account: acc })}
+            onSelectHashtag={handleSelectHashtag}
             onShowToast={showToast}
           />
         )}
@@ -1675,6 +1704,7 @@ export function App() {
             onDelete={handleDeleteStatus}
             onOpenThread={(st) => pushRoute({ view: 'thread', status: st })}
             onSelectAccount={(acc) => pushRoute({ view: 'profile', account: acc })}
+            onSelectHashtag={handleSelectHashtag}
           />
         )}
 
@@ -1712,6 +1742,7 @@ export function App() {
             onDelete={handleDeleteStatus}
             onOpenThread={(st) => pushRoute({ view: 'thread', status: st })}
             onSelectAccount={(acc) => pushRoute({ view: 'profile', account: acc })}
+            onSelectHashtag={handleSelectHashtag}
           />
         )}
       </main>
