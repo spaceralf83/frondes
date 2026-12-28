@@ -2,11 +2,13 @@ import type {
   Account,
   AuthSession,
   CreateStatusPayload,
+  CreateStatusResult,
   InstanceInfo,
   MediaAttachment,
   Notification,
   PageResult,
   Relationship,
+  ScheduledStatus,
   SearchResults,
   Status,
   StatusContext,
@@ -55,7 +57,10 @@ export interface FediverseClient {
   unblockAccount(id: string): Promise<Relationship>;
   setAccountNotify(id: string, notify: boolean): Promise<Relationship>;
   uploadMedia(file: File, description?: string): Promise<MediaAttachment>;
-  createStatus(payload: CreateStatusPayload): Promise<Status>;
+  createStatus(payload: CreateStatusPayload): Promise<CreateStatusResult>;
+  getScheduledStatuses(maxId?: string, limit?: number): Promise<PageResult<ScheduledStatus>>;
+  updateScheduledStatus(id: string, scheduledAt: string): Promise<ScheduledStatus>;
+  cancelScheduledStatus(id: string): Promise<void>;
   favouriteStatus(id: string): Promise<Status>;
   unfavouriteStatus(id: string): Promise<Status>;
   reblogStatus(id: string): Promise<Status>;
@@ -493,8 +498,8 @@ export class MastodonClient implements FediverseClient {
     return media;
   }
 
-  async createStatus(payload: CreateStatusPayload): Promise<Status> {
-    const { data } = await this.request<Status>('/api/v1/statuses', {
+  async createStatus(payload: CreateStatusPayload): Promise<CreateStatusResult> {
+    const { data } = await this.request<CreateStatusResult>('/api/v1/statuses', {
       method: 'POST',
       body: JSON.stringify({
         status: payload.status,
@@ -503,9 +508,43 @@ export class MastodonClient implements FediverseClient {
         spoiler_text: payload.spoiler_text || undefined,
         sensitive: payload.sensitive || undefined,
         media_ids: payload.media_ids && payload.media_ids.length > 0 ? payload.media_ids : undefined,
+        scheduled_at: payload.scheduled_at || undefined,
       }),
     });
     return data;
+  }
+
+  async getScheduledStatuses(
+    maxId?: string,
+    limit = 20,
+  ): Promise<PageResult<ScheduledStatus>> {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (maxId) params.set('max_id', maxId);
+    const { data, response } = await this.request<ScheduledStatus[]>(
+      `/api/v1/scheduled_statuses?${params.toString()}`,
+    );
+    return {
+      items: data,
+      nextMaxId: parseNextMaxId(response.headers.get('Link'), data, limit),
+    };
+  }
+
+  async updateScheduledStatus(id: string, scheduledAt: string): Promise<ScheduledStatus> {
+    const { data } = await this.request<ScheduledStatus>(
+      `/api/v1/scheduled_statuses/${encodeURIComponent(id)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ scheduled_at: scheduledAt }),
+      },
+    );
+    return data;
+  }
+
+  async cancelScheduledStatus(id: string): Promise<void> {
+    await this.request<Record<string, never>>(
+      `/api/v1/scheduled_statuses/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    );
   }
 
   async favouriteStatus(id: string): Promise<Status> {

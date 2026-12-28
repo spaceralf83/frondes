@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import {
   Bell,
   Bookmark,
+  CalendarClock,
   Feather,
   Home,
   LogOut,
@@ -13,7 +14,7 @@ import {
 import { usePwaInstall } from './hooks/usePwaInstall';
 import { usePwaUpdate } from './hooks/usePwaUpdate';
 import { useTrending } from './hooks/useTrending';
-import { MastodonClient, type FediverseClient } from './api/client';
+import { MastodonApiError, MastodonClient, type FediverseClient } from './api/client';
 import type { AggregatedTrend } from './api/trends';
 import { createDemoSession, DemoClient } from './api/mockClient';
 import {
@@ -33,6 +34,7 @@ import { NotificationsView } from './components/NotificationsView';
 import { ProfileView } from './components/ProfileView';
 import { PwaUpdateModal } from './components/PwaUpdateModal';
 import { RightSidebar } from './components/RightSidebar';
+import { ScheduledStatusesView } from './components/ScheduledStatusesView';
 import { SearchView } from './components/SearchView';
 import { SettingsView, type ThemeMode } from './components/SettingsView';
 import { ThreadView } from './components/ThreadView';
@@ -41,9 +43,11 @@ import type {
   Account,
   AuthSession,
   CreateStatusPayload,
+  CreateStatusResult,
   InstanceInfo,
   Notification,
   Relationship,
+  ScheduledStatus,
   Status,
   UpdateProfilePayload,
 } from './types/mastodon';
@@ -51,6 +55,11 @@ import { getDisplayName } from './utils/format';
 import { removeAccountStatuses } from './utils/accountActions';
 import { extractHashtagsFromStatuses } from './utils/hashtags';
 import { extractKnownAccounts } from './utils/mentions';
+import {
+  formatScheduledDateTime,
+  isScheduledStatus,
+  sortScheduledStatuses,
+} from './utils/scheduledStatuses';
 import {
   loadTrendInstances,
   saveTrendInstances,
@@ -68,6 +77,7 @@ type Route =
   | { view: 'trending' }
   | { view: 'settings' }
   | { view: 'bookmarks' }
+  | { view: 'scheduled' }
   | { view: 'search'; query: string; trend?: AggregatedTrend }
   | { view: 'profile'; account: Account }
   | { view: 'follows'; account: Account; tab: FollowListTab }
@@ -81,7 +91,10 @@ interface ScrollPosition {
 function getInitialRoute(): Route {
   const params = new URLSearchParams(window.location.search);
   const view = params.get('view');
-  return view === 'notifications' || view === 'trending' || view === 'settings'
+  return view === 'notifications' ||
+    view === 'trending' ||
+    view === 'settings' ||
+    view === 'scheduled'
     ? { view }
     : { view: 'home' };
 }
@@ -156,6 +169,13 @@ export function App() {
   const [bookmarksLoading, setBookmarksLoading] = useState(false);
   const [bookmarksLoadingMore, setBookmarksLoadingMore] = useState(false);
   const [bookmarksError, setBookmarksError] = useState<string | null>(null);
+
+  // Scheduled statuses state
+  const [scheduledStatuses, setScheduledStatuses] = useState<ScheduledStatus[]>([]);
+  const [scheduledNextMaxId, setScheduledNextMaxId] = useState<string | null>(null);
+  const [scheduledLoading, setScheduledLoading] = useState(false);
+  const [scheduledLoadingMore, setScheduledLoadingMore] = useState(false);
+  const [scheduledError, setScheduledError] = useState<string | null>(null);
 
   // Relationship cache by account ID
   const [relationships, setRelationships] = useState<Record<string, Relationship>>({});
@@ -378,11 +398,62 @@ export function App() {
     }
   }, [client, notifNextMaxId, notifLoadingMore]);
 
+  const loadScheduledStatuses = useCallback(
+    async (options?: { silentUnsupported?: boolean }) => {
+      if (!client) return;
+      setScheduledLoading(true);
+      setScheduledError(null);
+      try {
+        const page = await client.getScheduledStatuses(undefined, 20);
+        setScheduledStatuses(sortScheduledStatuses(page.items));
+        setScheduledNextMaxId(page.nextMaxId);
+      } catch (err) {
+        if (err instanceof MastodonApiError && (err.status === 404 || err.status === 501)) {
+          setScheduledStatuses([]);
+          setScheduledNextMaxId(null);
+          if (!options?.silentUnsupported) {
+            setScheduledError(
+              'Deine Instanz unterstützt keine zeitgesteuerten Beiträge.',
+            );
+          }
+        } else if (!options?.silentUnsupported) {
+          setScheduledError(
+            err instanceof Error
+              ? err.message
+              : 'Geplante Beiträge konnten nicht geladen werden.',
+          );
+        }
+      } finally {
+        setScheduledLoading(false);
+      }
+    },
+    [client],
+  );
+
+  const loadMoreScheduledStatuses = useCallback(async () => {
+    if (!client || !scheduledNextMaxId || scheduledLoadingMore) return;
+    setScheduledLoadingMore(true);
+    try {
+      const page = await client.getScheduledStatuses(scheduledNextMaxId, 20);
+      setScheduledStatuses((prev) => {
+        const seen = new Set(prev.map((s) => s.id));
+        const fresh = page.items.filter((s) => !seen.has(s.id));
+        return sortScheduledStatuses([...prev, ...fresh]);
+      });
+      setScheduledNextMaxId(page.nextMaxId);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Fehler beim Nachladen');
+    } finally {
+      setScheduledLoadingMore(false);
+    }
+  }, [client, scheduledNextMaxId, scheduledLoadingMore, showToast]);
+
   // Initial load on login
   useEffect(() => {
     if (!client) return;
     void loadHomeTimeline();
     void loadNotifications();
+    void loadScheduledStatuses({ silentUnsupported: true });
     void client.getInstanceInfo().then(setInstanceInfo).catch(() => {});
     if (!client.isDemo) {
       void client
@@ -397,7 +468,7 @@ export function App() {
         })
         .catch(() => {});
     }
-  }, [client, loadHomeTimeline, loadNotifications]);
+  }, [client, loadHomeTimeline, loadNotifications, loadScheduledStatuses]);
 
   useEffect(() => {
     if (currentRoute.view !== 'notifications' || !notificationReadKey) return;
@@ -603,11 +674,18 @@ export function App() {
     [client, showToast],
   );
 
-  // Status actions (Create, Reply, Like, Boost, Delete)
+  // Status actions (Create, Reply, Schedule, Like, Boost, Delete)
   const handleCreateStatus = useCallback(
-    async (payload: CreateStatusPayload): Promise<Status> => {
+    async (payload: CreateStatusPayload): Promise<CreateStatusResult> => {
       if (!client) throw new Error('Nicht angemeldet');
       const created = await client.createStatus(payload);
+      if (isScheduledStatus(created)) {
+        setScheduledStatuses((prev) =>
+          sortScheduledStatuses([created, ...prev.filter((item) => item.id !== created.id)]),
+        );
+        showToast(`Geplant für ${formatScheduledDateTime(created.scheduled_at)}`);
+        return created;
+      }
       if (!payload.in_reply_to_id) {
         setHomeStatuses((prev) => [created, ...prev]);
         showToast('Beitrag veröffentlicht');
@@ -621,6 +699,32 @@ export function App() {
         showToast('Antwort gesendet');
       }
       return created;
+    },
+    [client, showToast],
+  );
+
+  const handleUpdateScheduledStatus = useCallback(
+    async (id: string, scheduledAt: string) => {
+      if (!client) throw new Error('Nicht angemeldet');
+      const updated = await client.updateScheduledStatus(id, scheduledAt);
+      setScheduledStatuses((prev) =>
+        sortScheduledStatuses(prev.map((item) => (item.id === id ? updated : item))),
+      );
+      showToast(`Neu geplant für ${formatScheduledDateTime(updated.scheduled_at)}`);
+    },
+    [client, showToast],
+  );
+
+  const handleCancelScheduledStatus = useCallback(
+    async (id: string) => {
+      if (!client) return;
+      try {
+        await client.cancelScheduledStatus(id);
+        setScheduledStatuses((prev) => prev.filter((item) => item.id !== id));
+        showToast('Geplanter Beitrag gelöscht');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Löschen fehlgeschlagen');
+      }
     },
     [client, showToast],
   );
@@ -854,6 +958,9 @@ export function App() {
     setNotifications([]);
     setBookmarks([]);
     setBookmarksNextMaxId(null);
+    setScheduledStatuses([]);
+    setScheduledNextMaxId(null);
+    setScheduledError(null);
     setRelationships({});
     setInstanceInfo(null);
     setRouteStack([{ view: 'home' }]);
@@ -990,6 +1097,30 @@ export function App() {
                 />
               </span>
               <span className="nav-label">Lesezeichen</span>
+            </button>
+
+            <button
+              id="nav-scheduled"
+              type="button"
+              className={`nav-item ${currentRoute.view === 'scheduled' ? 'active' : ''}`}
+              onClick={() => {
+                navigateRoot({ view: 'scheduled' });
+                void loadScheduledStatuses();
+              }}
+              aria-label={`Geplante Beiträge${scheduledStatuses.length > 0 ? `, ${scheduledStatuses.length} geplant` : ''}`}
+            >
+              <span className="nav-icon-wrap">
+                <CalendarClock
+                  size={24}
+                  strokeWidth={currentRoute.view === 'scheduled' ? 2.5 : 1.9}
+                />
+                {scheduledStatuses.length > 0 && (
+                  <span className="nav-unread-badge" aria-hidden="true">
+                    {scheduledStatuses.length > 99 ? '99+' : scheduledStatuses.length}
+                  </span>
+                )}
+              </span>
+              <span className="nav-label">Geplant</span>
             </button>
 
             <button
@@ -1196,6 +1327,24 @@ export function App() {
           />
         )}
 
+        {currentRoute.view === 'scheduled' && (
+          <ScheduledStatusesView
+            statuses={scheduledStatuses}
+            loading={scheduledLoading}
+            loadingMore={scheduledLoadingMore}
+            hasMore={Boolean(scheduledNextMaxId)}
+            error={scheduledError}
+            onRefresh={() => void loadScheduledStatuses()}
+            onLoadMore={() => void loadMoreScheduledStatuses()}
+            onUpdateSchedule={handleUpdateScheduledStatus}
+            onCancelSchedule={handleCancelScheduledStatus}
+            onOpenCompose={() => {
+              setReplyTarget(null);
+              setComposeModalOpen(true);
+            }}
+          />
+        )}
+
         {currentRoute.view === 'search' && (
           <SearchView
             client={client}
@@ -1361,6 +1510,24 @@ export function App() {
           aria-label="Lesezeichen"
         >
           <Bookmark size={24} />
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-btn ${currentRoute.view === 'scheduled' ? 'active' : ''}`}
+          onClick={() => {
+            navigateRoot({ view: 'scheduled' });
+            void loadScheduledStatuses();
+          }}
+          aria-label={`Geplante Beiträge${scheduledStatuses.length > 0 ? `, ${scheduledStatuses.length} geplant` : ''}`}
+        >
+          <span className="nav-icon-wrap">
+            <CalendarClock size={24} />
+            {scheduledStatuses.length > 0 && (
+              <span className="nav-unread-badge" aria-hidden="true">
+                {scheduledStatuses.length > 99 ? '99+' : scheduledStatuses.length}
+              </span>
+            )}
+          </span>
         </button>
         <button
           type="button"

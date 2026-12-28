@@ -2,11 +2,13 @@ import type {
   Account,
   AuthSession,
   CreateStatusPayload,
+  CreateStatusResult,
   InstanceInfo,
   MediaAttachment,
   Notification,
   PageResult,
   Relationship,
+  ScheduledStatus,
   SearchResults,
   Status,
   StatusContext,
@@ -17,6 +19,7 @@ import type {
 } from '../types/mastodon';
 import { rankSimilarHashtags } from '../utils/hashtags';
 import { rankMentionAccounts } from '../utils/mentions';
+import { sortScheduledStatuses, validateScheduledAt } from '../utils/scheduledStatuses';
 import type { FediverseClient } from './client';
 
 function makeAvatar(initials: string, bg: string): string {
@@ -362,6 +365,21 @@ export class DemoClient implements FediverseClient {
 
   private uploadedMedia = new Map<string, MediaAttachment>();
   private bookmarkedIds: string[] = [];
+  private scheduledStatuses: ScheduledStatus[] = [
+    {
+      id: 'sched-demo-1',
+      scheduled_at: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+      params: {
+        text: 'Zeitgesteuerter Demo-Beitrag: Später erscheint dieser Post automatisch in der Timeline. #nitx #Fediverse',
+        visibility: 'public',
+        sensitive: false,
+        spoiler_text: null,
+        in_reply_to_id: null,
+        media_ids: [],
+      },
+      media_attachments: [],
+    },
+  ];
 
   private findStatusById(id: string): Status | undefined {
     for (const s of this.statuses) {
@@ -662,7 +680,41 @@ export class DemoClient implements FediverseClient {
     return structuredClone(attachment);
   }
 
-  async createStatus(payload: CreateStatusPayload): Promise<Status> {
+  async createStatus(payload: CreateStatusPayload): Promise<CreateStatusResult> {
+    const attachments: MediaAttachment[] = [];
+    if (payload.media_ids && payload.media_ids.length > 0) {
+      for (const mediaId of payload.media_ids) {
+        const found = this.uploadedMedia.get(mediaId);
+        if (found) {
+          attachments.push(structuredClone(found));
+        }
+      }
+    }
+
+    if (payload.scheduled_at) {
+      const validation = validateScheduledAt(payload.scheduled_at);
+      if (!validation.valid) {
+        throw new Error(validation.error);
+      }
+
+      const scheduled: ScheduledStatus = {
+        id: `sched-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        scheduled_at: validation.isoString,
+        params: {
+          text: payload.status,
+          in_reply_to_id: payload.in_reply_to_id || null,
+          visibility: payload.visibility || 'public',
+          spoiler_text: payload.spoiler_text || null,
+          sensitive: Boolean(payload.sensitive || payload.spoiler_text),
+          media_ids: payload.media_ids || [],
+          scheduled_at: validation.isoString,
+        },
+        media_attachments: attachments,
+      };
+      this.scheduledStatuses = sortScheduledStatuses([...this.scheduledStatuses, scheduled]);
+      return structuredClone(scheduled);
+    }
+
     const escaped = payload.status
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
@@ -686,16 +738,6 @@ export class DemoClient implements FediverseClient {
         const createdTag = makeDemoTag(tagName, 1, 1);
         this.hashtags.push(createdTag);
         extractedTags.push(structuredClone(createdTag));
-      }
-    }
-
-    const attachments: MediaAttachment[] = [];
-    if (payload.media_ids && payload.media_ids.length > 0) {
-      for (const mediaId of payload.media_ids) {
-        const found = this.uploadedMedia.get(mediaId);
-        if (found) {
-          attachments.push(structuredClone(found));
-        }
       }
     }
 
@@ -735,6 +777,45 @@ export class DemoClient implements FediverseClient {
     }
     this.accounts[0].statuses_count += 1;
     return structuredClone(newStatus);
+  }
+
+  async getScheduledStatuses(
+    maxId?: string,
+    limit = 20,
+  ): Promise<PageResult<ScheduledStatus>> {
+    const sorted = sortScheduledStatuses(this.scheduledStatuses);
+    let startIndex = 0;
+    if (maxId) {
+      const idx = sorted.findIndex((s) => s.id === maxId);
+      if (idx >= 0) {
+        startIndex = idx + 1;
+      }
+    }
+    const slice = sorted.slice(startIndex, startIndex + limit);
+    const hasMore = startIndex + limit < sorted.length;
+    return {
+      items: structuredClone(slice),
+      nextMaxId: hasMore && slice.length > 0 ? slice[slice.length - 1].id : null,
+    };
+  }
+
+  async updateScheduledStatus(id: string, scheduledAt: string): Promise<ScheduledStatus> {
+    const validation = validateScheduledAt(scheduledAt);
+    if (!validation.valid) {
+      throw new Error(validation.error);
+    }
+    const target = this.scheduledStatuses.find((s) => s.id === id);
+    if (!target) {
+      throw new Error('Geplanter Beitrag nicht gefunden.');
+    }
+    target.scheduled_at = validation.isoString;
+    target.params.scheduled_at = validation.isoString;
+    this.scheduledStatuses = sortScheduledStatuses(this.scheduledStatuses);
+    return structuredClone(target);
+  }
+
+  async cancelScheduledStatus(id: string): Promise<void> {
+    this.scheduledStatuses = this.scheduledStatuses.filter((s) => s.id !== id);
   }
 
   async favouriteStatus(id: string): Promise<Status> {
