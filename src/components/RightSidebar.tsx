@@ -14,6 +14,7 @@ interface RightSidebarProps {
   relationships: Record<string, Relationship>;
   onEnsureRelationships: (ids: string[]) => Promise<void>;
   onToggleFollow: (accountId: string, currentlyFollowing: boolean) => Promise<void>;
+  onToggleBlock: (accountId: string, currentlyBlocking: boolean) => Promise<void>;
   onSelectAccount: (account: Account) => void;
   onOpenFullSearch: (query: string) => void;
   trends: AggregatedTrend[];
@@ -31,6 +32,7 @@ export function RightSidebar({
   relationships,
   onEnsureRelationships,
   onToggleFollow,
+  onToggleBlock,
   onSelectAccount,
   onOpenFullSearch,
   trends,
@@ -129,6 +131,7 @@ export function RightSidebar({
                   compact
                   onSelectAccount={onSelectAccount}
                   onToggleFollow={onToggleFollow}
+                  onToggleBlock={onToggleBlock}
                 />
               ))}
               <button

@@ -47,6 +47,7 @@ import type {
   UpdateProfilePayload,
 } from './types/mastodon';
 import { getDisplayName } from './utils/format';
+import { removeAccountStatuses } from './utils/accountActions';
 import { extractHashtagsFromStatuses } from './utils/hashtags';
 import {
   loadTrendInstances,
@@ -522,6 +523,26 @@ export function App() {
           : await client.followAccount(accountId);
         setRelationships((prev) => ({ ...prev, [accountId]: updated }));
         showToast(currentlyFollowing ? 'Entfolgt' : 'Du folgst diesem Account jetzt');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Aktion fehlgeschlagen');
+      }
+    },
+    [client, showToast],
+  );
+
+  const handleToggleBlock = useCallback(
+    async (accountId: string, currentlyBlocking: boolean) => {
+      if (!client) return;
+      try {
+        const updated = currentlyBlocking
+          ? await client.unblockAccount(accountId)
+          : await client.blockAccount(accountId);
+        setRelationships((prev) => ({ ...prev, [accountId]: updated }));
+        if (!currentlyBlocking) {
+          setHomeStatuses((prev) => removeAccountStatuses(prev, accountId));
+          setPendingHomeStatuses((prev) => removeAccountStatuses(prev, accountId));
+        }
+        showToast(currentlyBlocking ? 'Blockierung aufgehoben' : 'Account blockiert');
       } catch (err) {
         showToast(err instanceof Error ? err.message : 'Aktion fehlgeschlagen');
       }
@@ -1168,6 +1189,7 @@ export function App() {
             relationships={relationships}
             onEnsureRelationships={ensureRelationships}
             onToggleFollow={handleToggleFollow}
+            onToggleBlock={handleToggleBlock}
             onReply={(st) => {
               setReplyTarget(st);
               setComposeModalOpen(true);
@@ -1189,6 +1211,7 @@ export function App() {
             onBack={goBack}
             onEnsureRelationships={ensureRelationships}
             onToggleFollow={handleToggleFollow}
+            onToggleBlock={handleToggleBlock}
             onToggleNotify={handleToggleNotify}
             onOpenFollowList={(acc, tab) =>
               pushRoute({ view: 'follows', account: acc, tab })
@@ -1218,6 +1241,7 @@ export function App() {
             onBack={goBack}
             onEnsureRelationships={ensureRelationships}
             onToggleFollow={handleToggleFollow}
+            onToggleBlock={handleToggleBlock}
             onSelectAccount={(acc) => pushRoute({ view: 'profile', account: acc })}
           />
         )}
@@ -1253,6 +1277,7 @@ export function App() {
         relationships={relationships}
         onEnsureRelationships={ensureRelationships}
         onToggleFollow={handleToggleFollow}
+        onToggleBlock={handleToggleBlock}
         onSelectAccount={(acc) => pushRoute({ view: 'profile', account: acc })}
         onOpenFullSearch={(query) => navigateRoot({ view: 'search', query })}
         trends={trendingTopics}

@@ -308,6 +308,7 @@ export class DemoClient implements FediverseClient {
   private replies: Record<string, Status[]> = structuredClone(INITIAL_REPLIES);
   private followingSet = new Set<string>(['acc-2', 'acc-3', 'acc-4']);
   private notifyingSet = new Set<string>(['acc-3']);
+  private blockingSet = new Set<string>();
   private hashtags: StatusTag[] = structuredClone(INITIAL_DEMO_HASHTAGS);
   private notifications: Notification[] = [
     {
@@ -434,7 +435,12 @@ export class DemoClient implements FediverseClient {
     sinceId?: string,
   ): Promise<PageResult<Status>> {
     if (maxId || sinceId) return { items: [], nextMaxId: null };
-    return { items: structuredClone(this.statuses), nextMaxId: null };
+    const visible = this.statuses.filter(
+      (s) =>
+        !this.blockingSet.has(s.account.id) &&
+        !(s.reblog && this.blockingSet.has(s.reblog.account.id)),
+    );
+    return { items: structuredClone(visible), nextMaxId: null };
   }
 
   async getNotifications(
@@ -560,18 +566,24 @@ export class DemoClient implements FediverseClient {
   }
 
   async getRelationships(ids: string[]): Promise<Relationship[]> {
-    return ids.map((id) => ({
-      id,
-      following: this.followingSet.has(id),
-      notifying: this.followingSet.has(id) && this.notifyingSet.has(id),
-      followed_by: id === 'acc-3' || id === 'acc-4' || id === 'acc-5',
-      blocking: false,
-      muting: false,
-      requested: false,
-    }));
+    return ids.map((id) => {
+      const blocking = this.blockingSet.has(id);
+      return {
+        id,
+        following: !blocking && this.followingSet.has(id),
+        notifying: !blocking && this.followingSet.has(id) && this.notifyingSet.has(id),
+        followed_by: !blocking && (id === 'acc-3' || id === 'acc-4' || id === 'acc-5'),
+        blocking,
+        muting: false,
+        requested: false,
+      };
+    });
   }
 
   async followAccount(id: string): Promise<Relationship> {
+    if (this.blockingSet.has(id)) {
+      throw new Error('Blockierten Account kannst du erst nach dem Entblocken folgen.');
+    }
     if (!this.followingSet.has(id)) {
       this.followingSet.add(id);
       const target = this.accounts.find((a) => a.id === id);
@@ -589,6 +601,23 @@ export class DemoClient implements FediverseClient {
       if (target) target.followers_count = Math.max(0, target.followers_count - 1);
       this.accounts[0].following_count = Math.max(0, this.accounts[0].following_count - 1);
     }
+    return (await this.getRelationships([id]))[0];
+  }
+
+  async blockAccount(id: string): Promise<Relationship> {
+    this.blockingSet.add(id);
+    if (this.followingSet.has(id)) {
+      this.followingSet.delete(id);
+      this.notifyingSet.delete(id);
+      const target = this.accounts.find((a) => a.id === id);
+      if (target) target.followers_count = Math.max(0, target.followers_count - 1);
+      this.accounts[0].following_count = Math.max(0, this.accounts[0].following_count - 1);
+    }
+    return (await this.getRelationships([id]))[0];
+  }
+
+  async unblockAccount(id: string): Promise<Relationship> {
+    this.blockingSet.delete(id);
     return (await this.getRelationships([id]))[0];
   }
 

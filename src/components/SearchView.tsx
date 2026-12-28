@@ -24,6 +24,7 @@ interface SearchViewProps {
   relationships: Record<string, Relationship>;
   onEnsureRelationships: (ids: string[]) => Promise<void>;
   onToggleFollow: (accountId: string, currentlyFollowing: boolean) => Promise<void>;
+  onToggleBlock: (accountId: string, currentlyBlocking: boolean) => Promise<void>;
   onReply: (status: Status) => void;
   onToggleLike: (status: Status) => Promise<void>;
   onToggleBoost: (status: Status) => Promise<void>;
@@ -40,6 +41,7 @@ export function SearchView({
   relationships,
   onEnsureRelationships,
   onToggleFollow,
+  onToggleBlock,
   onReply,
   onToggleLike,
   onToggleBoost,
@@ -289,6 +291,7 @@ export function SearchView({
               currentUserId={currentUser.id}
               onSelectAccount={onSelectAccount}
               onToggleFollow={onToggleFollow}
+              onToggleBlock={onToggleBlock}
             />
           ))
         )
