@@ -78,6 +78,10 @@ export function StatusCard({
     getDisplayName(target.account),
     target.account.emojis,
   );
+  const boosterDisplayName = isReblog ? getDisplayName(status.account) : '';
+  const boosterDisplayNameHtml = isReblog
+    ? sanitizeDisplayNameHtml(boosterDisplayName, status.account.emojis)
+    : '';
   const contentHtml = sanitizeStatusHtml(target.content, target.emojis);
   const targetLanguage = normalizeLanguage(document.documentElement.lang) ?? 'de';
   const sourceLanguage = resolveSourceLanguage(
@@ -122,13 +126,21 @@ export function StatusCard({
     onOpenThread(target);
   }
 
-  function handleAccountClick(e: React.MouseEvent) {
+  function openAccount(e: React.MouseEvent, account: Account) {
     e.stopPropagation();
     if (sourceServer) {
-      openExternal(target.account.url);
+      openExternal(account.url);
       return;
     }
-    onSelectAccount(target.account);
+    onSelectAccount(account);
+  }
+
+  function handleAccountClick(e: React.MouseEvent) {
+    openAccount(e, target.account);
+  }
+
+  function handleBoosterClick(e: React.MouseEvent) {
+    openAccount(e, status.account);
   }
 
   async function handleTranslate(e: React.MouseEvent) {
@@ -210,8 +222,21 @@ export function StatusCard({
 
       {isReblog && (
         <div className="status-context-banner">
-          <Repeat2 size={14} />
-          <span>{getDisplayName(status.account)} hat geboostet</span>
+          <button
+            type="button"
+            className="status-context-banner-btn"
+            onClick={handleBoosterClick}
+            aria-label={`Profil von ${boosterDisplayName} öffnen`}
+          >
+            <Repeat2 size={14} aria-hidden="true" />
+            <span className="status-context-banner-text">
+              <span
+                className="status-context-banner-name"
+                dangerouslySetInnerHTML={{ __html: boosterDisplayNameHtml }}
+              />{' '}
+              hat geboostet
+            </span>
+          </button>
         </div>
       )}
 

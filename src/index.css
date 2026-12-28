@@ -1171,6 +1171,42 @@ select {
   color: var(--text-secondary);
 }
 
+.status-context-banner-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  font-weight: inherit;
+  text-align: left;
+  border-radius: 6px;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  transition: color 0.12s ease;
+}
+
+.status-context-banner-btn svg {
+  flex-shrink: 0;
+}
+
+.status-context-banner-text {
+  min-width: 0;
+}
+
+.status-context-banner-btn:hover,
+.status-context-banner-btn:focus-visible {
+  color: var(--text-primary);
+}
+
+.status-context-banner-btn:hover .status-context-banner-text,
+.status-context-banner-btn:focus-visible .status-context-banner-text {
+  text-decoration: underline;
+}
+
+.status-context-banner-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .status-row {
   display: flex;
   gap: 12px;
@@ -1795,6 +1831,23 @@ select {
 .notification-summary {
   font-size: 14px;
   margin-bottom: 6px;
+}
+
+.notification-account-link {
+  display: inline;
+  font-weight: inherit;
+  text-align: left;
+  border-radius: 4px;
+}
+
+.notification-account-link:hover,
+.notification-account-link:focus-visible {
+  text-decoration: underline;
+}
+
+.notification-account-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .notification-snippet {

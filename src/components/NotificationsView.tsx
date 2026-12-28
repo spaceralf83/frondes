@@ -9,7 +9,12 @@ import {
   UserPlus,
 } from 'lucide-react';
 import type { Account, Notification, Status } from '../types/mastodon';
-import { formatRelativeTime, getDisplayName, stripHtml } from '../utils/format';
+import {
+  formatRelativeTime,
+  getDisplayName,
+  sanitizeDisplayNameHtml,
+  stripHtml,
+} from '../utils/format';
 import { StatusCard } from './StatusCard';
 
 interface NotificationsViewProps {
@@ -70,25 +75,38 @@ export function NotificationsView({
     }
   }
 
-  function renderSummary(n: Notification): string {
+  function renderSummary(n: Notification) {
     const name = getDisplayName(n.account);
+    const nameHtml = sanitizeDisplayNameHtml(name, n.account.emojis);
+    const accountButton = (
+      <button
+        type="button"
+        className="notification-account-link"
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelectAccount(n.account);
+        }}
+        aria-label={`Profil von ${name} öffnen`}
+        dangerouslySetInnerHTML={{ __html: nameHtml }}
+      />
+    );
     switch (n.type) {
       case 'favourite':
-        return `${name} gefällt dein Beitrag`;
+        return <>{accountButton} gefällt dein Beitrag</>;
       case 'reblog':
-        return `${name} hat deinen Beitrag geboostet`;
+        return <>{accountButton} hat deinen Beitrag geboostet</>;
       case 'follow':
-        return `${name} folgt dir jetzt`;
+        return <>{accountButton} folgt dir jetzt</>;
       case 'follow_request':
-        return `${name} möchte dir folgen`;
+        return <>{accountButton} möchte dir folgen</>;
       case 'status':
-        return `${name} hat etwas Neues gepostet`;
+        return <>{accountButton} hat etwas Neues gepostet</>;
       case 'update':
-        return `${name} hat einen Beitrag bearbeitet`;
+        return <>{accountButton} hat einen Beitrag bearbeitet</>;
       case 'poll':
-        return `Eine Umfrage von ${name} ist beendet`;
+        return <>Eine Umfrage von {accountButton} ist beendet</>;
       default:
-        return `${name} (${n.type})`;
+        return <>{accountButton} ({n.type})</>;
     }
   }
 
