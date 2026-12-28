@@ -488,6 +488,29 @@ export class DemoClient implements FediverseClient {
     return { items: structuredClone(visible), nextMaxId: null };
   }
 
+  async getTagTimeline(
+    hashtag: string,
+    maxId?: string,
+    limit = 20,
+  ): Promise<PageResult<Status>> {
+    if (maxId) return { items: [], nextMaxId: null };
+    const needle = hashtag.trim().replace(/^#+/, '').toLowerCase();
+    if (!needle) return { items: [], nextMaxId: null };
+    const matching = this.statuses
+      .filter((s) => {
+        const target = s.reblog || s;
+        if (this.blockingSet.has(s.account.id) || this.blockingSet.has(target.account.id)) {
+          return false;
+        }
+        if (target.tags?.some((t) => t.name.trim().replace(/^#+/, '').toLowerCase() === needle)) {
+          return true;
+        }
+        return target.content.toLowerCase().includes(`#${needle}`);
+      })
+      .slice(0, limit);
+    return { items: structuredClone(matching), nextMaxId: null };
+  }
+
   async getNotifications(
     maxId?: string,
     types?: string[],

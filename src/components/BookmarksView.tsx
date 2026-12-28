@@ -21,6 +21,7 @@ interface BookmarksViewProps {
   onDelete: (status: Status) => Promise<void>;
   onOpenThread: (status: Status) => void;
   onSelectAccount: (account: Account) => void;
+  onSelectHashtag?: (hashtag: string, posterInstanceUrl?: string) => void;
 }
 
 export function BookmarksView({
@@ -41,6 +42,7 @@ export function BookmarksView({
   onDelete,
   onOpenThread,
   onSelectAccount,
+  onSelectHashtag,
 }: BookmarksViewProps) {
   return (
     <section aria-label="Lesezeichen">
@@ -98,6 +100,7 @@ export function BookmarksView({
               onDelete={onDelete}
               onOpenThread={onOpenThread}
               onSelectAccount={onSelectAccount}
+              onSelectHashtag={onSelectHashtag}
             />
           ))}
 

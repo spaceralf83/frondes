@@ -39,6 +39,7 @@ interface ProfileViewProps {
   onDelete: (status: Status) => Promise<void>;
   onOpenThread: (status: Status) => void;
   onSelectAccount: (account: Account) => void;
+  onSelectHashtag?: (hashtag: string, posterInstanceUrl?: string) => void;
 }
 
 export function ProfileView({
@@ -62,6 +63,7 @@ export function ProfileView({
   onDelete,
   onOpenThread,
   onSelectAccount,
+  onSelectHashtag,
 }: ProfileViewProps) {
   const [account, setAccount] = useState<Account>(initialAccount);
   const [statuses, setStatuses] = useState<Status[]>([]);
@@ -348,6 +350,7 @@ export function ProfileView({
               }}
               onOpenThread={onOpenThread}
               onSelectAccount={onSelectAccount}
+              onSelectHashtag={onSelectHashtag}
             />
           ))}
 

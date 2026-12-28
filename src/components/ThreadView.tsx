@@ -34,6 +34,7 @@ interface ThreadViewProps {
   onDelete: (status: Status) => Promise<void>;
   onOpenThread: (status: Status) => void;
   onSelectAccount: (account: Account) => void;
+  onSelectHashtag?: (hashtag: string, posterInstanceUrl?: string) => void;
 }
 
 interface PendingThreadTransition {
@@ -78,6 +79,7 @@ export function ThreadView({
   onDelete,
   onOpenThread,
   onSelectAccount,
+  onSelectHashtag,
 }: ThreadViewProps) {
   const [focalStatus, setFocalStatus] = useState<Status>(initialStatus);
   const [ancestors, setAncestors] = useState<Status[]>([]);
@@ -515,6 +517,7 @@ export function ThreadView({
             onDelete={onDelete}
             onOpenThread={handleOpenThreadPost}
             onSelectAccount={onSelectAccount}
+            onSelectHashtag={onSelectHashtag}
           />
         </div>
       ))}
@@ -539,6 +542,7 @@ export function ThreadView({
           }}
           onOpenThread={handleOpenThreadPost}
           onSelectAccount={onSelectAccount}
+          onSelectHashtag={onSelectHashtag}
         />
       </div>
 
@@ -597,6 +601,7 @@ export function ThreadView({
               }}
               onOpenThread={handleOpenThreadPost}
               onSelectAccount={onSelectAccount}
+              onSelectHashtag={onSelectHashtag}
             />
           </div>
         ))

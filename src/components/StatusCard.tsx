@@ -30,6 +30,10 @@ import {
   normalizeLanguage,
   resolveSourceLanguage,
 } from '../translation/language';
+import {
+  extractClickedHashtag,
+  extractPosterInstanceUrl,
+} from '../utils/hashtagTimeline';
 import { MediaModal } from './MediaModal';
 
 interface StatusCardProps {
@@ -46,6 +50,7 @@ interface StatusCardProps {
   onDelete?: (status: Status) => Promise<void>;
   onOpenThread: (status: Status) => void | Promise<void>;
   onSelectAccount: (account: Account) => void | Promise<void>;
+  onSelectHashtag?: (hashtag: string, posterInstanceUrl?: string) => void;
 }
 
 export function StatusCard({
@@ -62,6 +67,7 @@ export function StatusCard({
   onDelete,
   onOpenThread,
   onSelectAccount,
+  onSelectHashtag,
 }: StatusCardProps) {
   const isReblog = Boolean(status.reblog);
   const target = status.reblog || status;
@@ -122,6 +128,33 @@ export function StatusCard({
     const el = e.target as HTMLElement;
     if (el.closest('a, button, video, audio')) return;
     void onOpenThread(target);
+  }
+
+  function handleContentClick(e: React.MouseEvent) {
+    if (!onSelectHashtag) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return;
+    }
+    const anchor = (e.target as HTMLElement).closest('a');
+    if (!anchor) return;
+    const hashtag = extractClickedHashtag(
+      {
+        href: anchor.getAttribute('href'),
+        text: anchor.textContent,
+        classList: Array.from(anchor.classList),
+        rel: anchor.getAttribute('rel'),
+      },
+      target.tags,
+    );
+    if (!hashtag) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const posterInstanceUrl = extractPosterInstanceUrl(
+      target,
+      sourceServer,
+      anchor.getAttribute('href'),
+    );
+    onSelectHashtag(hashtag, posterInstanceUrl);
   }
 
   function openAccount(e: React.MouseEvent, account: Account) {
@@ -322,6 +355,7 @@ export function StatusCard({
               <div
                 className="status-content"
                 lang={showingTranslation ? targetLanguage : sourceLanguage ?? undefined}
+                onClick={handleContentClick}
                 dangerouslySetInnerHTML={{ __html: displayedContentHtml }}
               />
 

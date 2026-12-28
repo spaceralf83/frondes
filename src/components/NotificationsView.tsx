@@ -33,6 +33,7 @@ interface NotificationsViewProps {
   onToggleBookmark: (status: Status) => Promise<void>;
   onOpenThread: (status: Status) => void;
   onSelectAccount: (account: Account) => void;
+  onSelectHashtag?: (hashtag: string, posterInstanceUrl?: string) => void;
 }
 
 export function NotificationsView({
@@ -51,6 +52,7 @@ export function NotificationsView({
   onToggleBookmark,
   onOpenThread,
   onSelectAccount,
+  onSelectHashtag,
 }: NotificationsViewProps) {
   const [tab, setTab] = useState<'all' | 'mentions'>('all');
 
@@ -190,6 +192,7 @@ export function NotificationsView({
                   onToggleBookmark={onToggleBookmark}
                   onOpenThread={onOpenThread}
                   onSelectAccount={onSelectAccount}
+                  onSelectHashtag={onSelectHashtag}
                 />
               );
             }
