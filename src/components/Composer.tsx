@@ -842,6 +842,15 @@ export function Composer({
           )}
         </div>
 
+        <div className="composer-char-row">
+          <span
+            className={`char-counter ${isOver ? 'over' : remaining <= 40 ? 'warn' : ''}`}
+            aria-live="polite"
+          >
+            {remaining}
+          </span>
+        </div>
+
         {attachments.length > 0 && (
           <div className="composer-attachments" aria-label="Angehängte Medien">
             {attachments.map((item, idx) => (
@@ -1065,12 +1074,6 @@ export function Composer({
           </div>
 
           <div className="composer-tools-right">
-            <span
-              className={`char-counter ${isOver ? 'over' : remaining <= 40 ? 'warn' : ''}`}
-              aria-live="polite"
-            >
-              {remaining}
-            </span>
             <button
               type="submit"
               className="btn-primary"
