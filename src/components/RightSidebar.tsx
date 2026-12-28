@@ -1,8 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ChevronRight, Search, TrendingUp, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, TrendingUp, X } from 'lucide-react';
 import type { FediverseClient } from '../api/client';
 import type { AggregatedTrend } from '../api/trends';
 import type { Account, InstanceInfo, Relationship } from '../types/mastodon';
+import {
+  FEDIVERSE_TIPS,
+  FEDIVERSE_TIP_ROTATION_MS,
+  getInitialTipIndex,
+  getNextTipIndex,
+} from '../utils/fediverseTips';
 import { formatCount } from '../utils/format';
 import { getTrendInstanceHost } from '../utils/trendInstances';
 import { AccountRow } from './AccountRow';
@@ -45,6 +51,20 @@ export function RightSidebar({
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Account[]>([]);
   const [searching, setSearching] = useState(false);
+  const [tipIndex, setTipIndex] = useState(() => getInitialTipIndex());
+  const [tipPaused, setTipPaused] = useState(false);
+
+  useEffect(() => {
+    if (tipPaused || FEDIVERSE_TIPS.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setTipIndex((prev) => getNextTipIndex(prev, 1));
+    }, FEDIVERSE_TIP_ROTATION_MS);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [tipPaused]);
+
+  const currentTip = FEDIVERSE_TIPS[tipIndex] ?? FEDIVERSE_TIPS[0];
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -233,11 +253,51 @@ export function RightSidebar({
         </button>
       </div>
 
-      <div className="sidebar-card">
-        <h2 className="sidebar-card-title">Tipp</h2>
-        <div className="sidebar-card-body">
-          Du kannst Remote-Accounts aus dem gesamten Fediverse direkt über ihr vollständiges Handle
-          suchen, z. B. <code>@user@mastodon.social</code>.
+      <div
+        className="sidebar-card tip-sidebar-card"
+        onMouseEnter={() => setTipPaused(true)}
+        onMouseLeave={() => setTipPaused(false)}
+        onFocus={() => setTipPaused(true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setTipPaused(false);
+          }
+        }}
+      >
+        <div className="sidebar-card-title-row tip-sidebar-header">
+          <h2 className="sidebar-card-title">Tipps</h2>
+          <div className="tip-sidebar-controls">
+            <span className="tip-sidebar-counter" aria-label={`Tipp ${tipIndex + 1} von ${FEDIVERSE_TIPS.length}`}>
+              {tipIndex + 1}/{FEDIVERSE_TIPS.length}
+            </span>
+            <button
+              type="button"
+              className="tip-sidebar-nav-btn"
+              onClick={() => setTipIndex((prev) => getNextTipIndex(prev, -1))}
+              aria-label="Vorheriger Tipp"
+              title="Vorheriger Tipp"
+            >
+              <ChevronLeft size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="tip-sidebar-nav-btn"
+              onClick={() => setTipIndex((prev) => getNextTipIndex(prev, 1))}
+              aria-label="Nächster Tipp"
+              title="Nächster Tipp"
+            >
+              <ChevronRight size={15} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        <div className="sidebar-card-body tip-sidebar-body">
+          {currentTip.segments.map((segment, index) =>
+            segment.code ? (
+              <code key={`${currentTip.id}-${index}`}>{segment.text}</code>
+            ) : (
+              <span key={`${currentTip.id}-${index}`}>{segment.text}</span>
+            ),
+          )}
         </div>
       </div>
     </aside>

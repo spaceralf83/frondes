@@ -3252,6 +3252,43 @@ select {
   padding: 20px;
 }
 
+.tip-sidebar-header {
+  color: var(--text-primary);
+}
+
+.tip-sidebar-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tip-sidebar-counter {
+  margin-right: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tip-sidebar-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  color: var(--text-secondary);
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.tip-sidebar-nav-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.tip-sidebar-body {
+  line-height: 1.45;
+}
+
 .settings-content {
   display: flex;
   flex-direction: column;
