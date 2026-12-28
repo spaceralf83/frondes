@@ -103,7 +103,9 @@ STAGING_DIR="${INSTALL_DIR}/releases/.staging-${REMOTE_SHA}-$$"
 TARGET_DIR="${INSTALL_DIR}/releases/${REMOTE_SHA}"
 mkdir -p "$STAGING_DIR"
 
-tar -xzf "${TMP_DIR}/${ARCHIVE_NAME}" -C "$STAGING_DIR" --no-same-owner --no-same-permissions
+# -m setzt aktuelle Zeitstempel statt @0 aus dem reproduzierbaren Archiv,
+# damit Webserver frische Last-Modified-/ETag-Header für index.html & version.json senden
+tar -xzmf "${TMP_DIR}/${ARCHIVE_NAME}" -C "$STAGING_DIR" --no-same-owner --no-same-permissions
 
 if [ ! -f "${STAGING_DIR}/index.html" ]; then
   echo "Heruntergeladenes Archiv enthält keine index.html – Abbruch." >&2
