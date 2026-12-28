@@ -206,6 +206,62 @@ export function Composer({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const attachmentsRef = useRef<DraftAttachment[]>([]);
   const lastMeasuredWidthRef = useRef<number>(0);
+  const prevReplyDefaultsRef = useRef<{
+    id: string | null;
+    mention: string;
+    spoiler: string;
+    visibility: StatusVisibility;
+  }>({
+    id: replyTo?.id ?? null,
+    mention: initialMention,
+    spoiler: startingSpoiler,
+    visibility: initialVisibility || replyTo?.visibility || 'public',
+  });
+
+  useEffect(() => {
+    const nextId = replyTo?.id ?? null;
+    const prev = prevReplyDefaultsRef.current;
+    if (nextId === prev.id) return;
+
+    const nextVisibility = initialVisibility || replyTo?.visibility || 'public';
+    if (initialText === undefined) {
+      setText((curr) => {
+        const isUntouched =
+          curr === prev.mention ||
+          curr.trim() === '' ||
+          curr.trim() === prev.mention.trim();
+        if (!isUntouched) return curr;
+        setCursorPos(initialMention.length);
+        return initialMention;
+      });
+    }
+    if (initialSpoilerText === undefined) {
+      setSpoilerText((curr) => {
+        if (curr !== prev.spoiler) return curr;
+        setShowCw(Boolean(startingSpoiler));
+        return startingSpoiler;
+      });
+    }
+    setVisibility((curr) => (curr === prev.visibility ? nextVisibility : curr));
+    setError(null);
+    setDismissedTokenKey(null);
+    setHighlightedIndex(0);
+
+    prevReplyDefaultsRef.current = {
+      id: nextId,
+      mention: initialMention,
+      spoiler: startingSpoiler,
+      visibility: nextVisibility,
+    };
+  }, [
+    replyTo?.id,
+    replyTo?.visibility,
+    initialMention,
+    initialText,
+    initialSpoilerText,
+    initialVisibility,
+    startingSpoiler,
+  ]);
 
   useEffect(() => {
     attachmentsRef.current = attachments;

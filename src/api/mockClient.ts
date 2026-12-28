@@ -282,7 +282,7 @@ const INITIAL_REPLIES: Record<string, Status[]> = {
       visibility: 'public',
       uri: 'https://hessen.social/@hessen_tech/105-r1',
       url: 'https://hessen.social/@hessen_tech/105-r1',
-      replies_count: 0,
+      replies_count: 1,
       reblogs_count: 0,
       favourites_count: 4,
       favourited: false,
@@ -290,6 +290,28 @@ const INITIAL_REPLIES: Record<string, Status[]> = {
       content: '<p>@lena_dev Stimme voll zu! Gerade die vertraute 3-Spalten-Navigation macht den Umstieg super angenehm.</p>',
       reblog: null,
       account: DEMO_ACCOUNTS[3],
+      media_attachments: [],
+    },
+  ],
+  'st-105-r1': [
+    {
+      id: 'st-105-r2',
+      created_at: minsAgo(1),
+      in_reply_to_id: 'st-105-r1',
+      in_reply_to_account_id: 'acc-4',
+      sensitive: false,
+      spoiler_text: '',
+      visibility: 'public',
+      uri: 'https://chaos.social/@lena_dev/105-r2',
+      url: 'https://chaos.social/@lena_dev/105-r2',
+      replies_count: 0,
+      reblogs_count: 1,
+      favourites_count: 6,
+      favourited: false,
+      reblogged: false,
+      content: '<p>@hessen_tech Genau! Und mobil klappt das Antworten direkt unter dem jeweiligen Beitrag richtig geschmeidig.</p>',
+      reblog: null,
+      account: DEMO_ACCOUNTS[2],
       media_attachments: [],
     },
   ],
@@ -980,9 +1002,33 @@ export class DemoClient implements FediverseClient {
   }
 
   async getStatusContext(id: string): Promise<StatusContext> {
-    const descendants = this.replies[id] || [];
+    const ancestors: Status[] = [];
+    const seenAncestors = new Set<string>([id]);
+    let current = this.findStatusById(id);
+    while (current?.in_reply_to_id && !seenAncestors.has(current.in_reply_to_id)) {
+      seenAncestors.add(current.in_reply_to_id);
+      const parent = this.findStatusById(current.in_reply_to_id);
+      if (!parent) break;
+      ancestors.push(parent);
+      current = parent;
+    }
+    ancestors.reverse();
+
+    const descendants: Status[] = [];
+    const seenDescendants = new Set<string>([id]);
+    const collectDescendants = (parentId: string) => {
+      const children = this.replies[parentId] || [];
+      for (const child of children) {
+        if (seenDescendants.has(child.id)) continue;
+        seenDescendants.add(child.id);
+        descendants.push(child);
+        collectDescendants(child.id);
+      }
+    };
+    collectDescendants(id);
+
     return {
-      ancestors: [],
+      ancestors: structuredClone(ancestors),
       descendants: structuredClone(descendants),
     };
   }
