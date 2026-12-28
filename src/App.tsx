@@ -50,6 +50,7 @@ import type {
 import { getDisplayName } from './utils/format';
 import { removeAccountStatuses } from './utils/accountActions';
 import { extractHashtagsFromStatuses } from './utils/hashtags';
+import { extractKnownAccounts } from './utils/mentions';
 import {
   loadTrendInstances,
   saveTrendInstances,
@@ -863,6 +864,16 @@ export function App() {
     [homeStatuses],
   );
 
+  const knownAccounts = useMemo(
+    () =>
+      extractKnownAccounts({
+        statuses: [...homeStatuses, ...bookmarks],
+        notifications,
+        extraAccounts: session ? [session.account] : [],
+      }),
+    [homeStatuses, bookmarks, notifications, session],
+  );
+
   if (!session || !client) {
     return (
       <>
@@ -1078,6 +1089,7 @@ export function App() {
             currentUser={currentUser}
             maxCharacters={maxCharacters}
             knownHashtags={knownHashtags}
+            knownAccounts={knownAccounts}
             statuses={homeStatuses}
             pendingNewCount={pendingHomeStatuses.length}
             loading={homeLoading}
@@ -1257,6 +1269,7 @@ export function App() {
             currentUser={currentUser}
             maxCharacters={maxCharacters}
             knownHashtags={knownHashtags}
+            knownAccounts={knownAccounts}
             onBack={goBack}
             onReplySubmit={handleCreateStatus}
             onReplyModal={(st) => {
@@ -1391,6 +1404,7 @@ export function App() {
           currentUser={currentUser}
           maxCharacters={maxCharacters}
           knownHashtags={knownHashtags}
+          knownAccounts={knownAccounts}
           replyTo={replyTarget}
           onClose={() => {
             setComposeModalOpen(false);

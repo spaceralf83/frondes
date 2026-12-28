@@ -10,7 +10,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
-import { AlertTriangle, Film, Hash, ImagePlus, Music, Send, X } from 'lucide-react';
+import { AlertTriangle, AtSign, Film, Hash, ImagePlus, Music, Send, X } from 'lucide-react';
 import type { FediverseClient } from '../api/client';
 import type {
   Account,
@@ -26,6 +26,12 @@ import {
   type ActiveHashtagToken,
   type RankedHashtag,
 } from '../utils/hashtags';
+import {
+  getActiveMentionAtCursor,
+  rankMentionAccounts,
+  type ActiveMentionToken,
+  type RankedMentionAccount,
+} from '../utils/mentions';
 
 const MAX_ATTACHMENTS = 4;
 const MAX_ALT_TEXT_LENGTH = 1500;
@@ -43,6 +49,7 @@ interface ComposerProps {
   currentUser: Account;
   maxCharacters?: number;
   knownHashtags?: StatusTag[];
+  knownAccounts?: Account[];
   replyTo?: Status | null;
   placeholder?: string;
   submitLabel?: string;
@@ -63,6 +70,7 @@ export function Composer({
   currentUser,
   maxCharacters = 500,
   knownHashtags = [],
+  knownAccounts = [],
   replyTo,
   placeholder = 'Was passiert gerade?',
   submitLabel = 'Posten',
@@ -87,9 +95,11 @@ export function Composer({
   const [error, setError] = useState<string | null>(null);
   const [animateHeight, setAnimateHeight] = useState(false);
 
-  // Hashtag autocomplete state
+  // Hashtag & mention autocomplete state
   const [remoteTags, setRemoteTags] = useState<StatusTag[]>([]);
   const [searchingTags, setSearchingTags] = useState(false);
+  const [remoteAccounts, setRemoteAccounts] = useState<Account[]>([]);
+  const [searchingAccounts, setSearchingAccounts] = useState(false);
   const [dismissedTokenKey, setDismissedTokenKey] = useState<string | null>(null);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
 
@@ -192,21 +202,30 @@ export function Composer({
     };
   }, [constrainHeight, syncTextareaHeight]);
 
-  const activeToken: ActiveHashtagToken | null = useMemo(
+  const activeHashtag: ActiveHashtagToken | null = useMemo(
     () => getActiveHashtagAtCursor(text, cursorPos),
     [text, cursorPos],
   );
 
-  const activeTokenKey = activeToken ? `${activeToken.start}:${activeToken.query}` : null;
+  const activeMention: ActiveMentionToken | null = useMemo(
+    () => getActiveMentionAtCursor(text, cursorPos),
+    [text, cursorPos],
+  );
+
+  const activeTokenKey = activeHashtag
+    ? `#${activeHashtag.start}:${activeHashtag.query}`
+    : activeMention
+      ? `@${activeMention.start}:${activeMention.query}`
+      : null;
   const isDismissed = activeTokenKey !== null && dismissedTokenKey === activeTokenKey;
 
   // Query server for similar existing hashtags when user types a hashtag
   useEffect(() => {
-    if (!client || !activeToken || isDismissed) {
+    if (!client || !activeHashtag || isDismissed) {
       return;
     }
 
-    const query = activeToken.query;
+    const query = activeHashtag.query;
     let cancelled = false;
 
     const timer = window.setTimeout(async () => {
@@ -248,19 +267,89 @@ export function Composer({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [client, activeToken, isDismissed]);
+  }, [client, activeHashtag, isDismissed]);
 
-  const suggestions: RankedHashtag[] = useMemo(() => {
-    if (!activeToken || isDismissed) return [];
+  // Query server for known accounts when user types @HANDLE or @HANDLE@SERVERNAME
+  useEffect(() => {
+    if (!client || !activeMention || isDismissed) {
+      return;
+    }
+
+    const { query, handleQuery, serverQuery } = activeMention;
+    const primaryQuery = serverQuery === '' ? handleQuery : query;
+    let cancelled = false;
+
+    const timer = window.setTimeout(async () => {
+      setSearchingAccounts(true);
+      try {
+        const primary = await client.searchAccounts(primaryQuery, 10);
+        if (cancelled) return;
+
+        let combined = primary;
+        // If user is filtering by @handle@server and the instance returned few matches,
+        // also query by handle alone so client-side ranking can filter matching servers.
+        if (serverQuery && primary.length < 3 && handleQuery.length >= 1) {
+          try {
+            const broader = await client.searchAccounts(handleQuery, 10);
+            if (!cancelled && broader.length > 0) {
+              combined = [...primary, ...broader];
+            }
+          } catch {
+            // Non-fatal fallback
+          }
+        }
+
+        if (!cancelled) {
+          setRemoteAccounts(combined);
+        }
+      } catch {
+        if (!cancelled) {
+          setRemoteAccounts([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setSearchingAccounts(false);
+        }
+      }
+    }, 200);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [client, activeMention, isDismissed]);
+
+  const hashtagSuggestions: RankedHashtag[] = useMemo(() => {
+    if (!activeHashtag || isDismissed) return [];
     const candidates = [...remoteTags, ...knownHashtags];
-    return rankSimilarHashtags(activeToken.query, candidates, 6);
-  }, [activeToken, isDismissed, remoteTags, knownHashtags]);
+    return rankSimilarHashtags(activeHashtag.query, candidates, 6);
+  }, [activeHashtag, isDismissed, remoteTags, knownHashtags]);
 
+  const mentionSuggestions: RankedMentionAccount[] = useMemo(() => {
+    if (!activeMention || isDismissed) return [];
+    const candidates = [
+      ...remoteAccounts,
+      ...knownAccounts,
+      ...(replyTo ? [replyTo.account] : []),
+    ];
+    return rankMentionAccounts(activeMention.query, candidates, 6);
+  }, [activeMention, isDismissed, remoteAccounts, knownAccounts, replyTo]);
+
+  const showHashtagPopover =
+    Boolean(activeHashtag) && !isDismissed && (hashtagSuggestions.length > 0 || searchingTags);
+  const showMentionPopover =
+    Boolean(activeMention) &&
+    !isDismissed &&
+    (mentionSuggestions.length > 0 || searchingAccounts);
+  const showSuggestionsPopover = showHashtagPopover || showMentionPopover;
+
+  const activeSuggestionCount = showHashtagPopover
+    ? hashtagSuggestions.length
+    : showMentionPopover
+      ? mentionSuggestions.length
+      : 0;
   const safeHighlightIndex =
-    suggestions.length > 0 ? Math.min(highlightedIndex, suggestions.length - 1) : 0;
-
-  const showSuggestionsPopover =
-    Boolean(activeToken) && !isDismissed && (suggestions.length > 0 || searchingTags);
+    activeSuggestionCount > 0 ? Math.min(highlightedIndex, activeSuggestionCount - 1) : 0;
 
   const totalLength = text.length + (showCw ? spoilerText.length : 0);
   const remaining = maxCharacters - totalLength;
@@ -364,11 +453,34 @@ export function Composer({
   }
 
   function applyHashtagSuggestion(tag: StatusTag) {
-    if (!activeToken) return;
-    const before = text.slice(0, activeToken.start);
-    const after = text.slice(activeToken.end);
+    if (!activeHashtag) return;
+    const before = text.slice(0, activeHashtag.start);
+    const after = text.slice(activeHashtag.end);
     const needsSpace = after.length === 0 || !/^\s/.test(after);
     const insertion = `#${tag.name}${needsSpace ? ' ' : ''}`;
+    const nextText = `${before}${insertion}${after}`;
+    const nextCursor = before.length + insertion.length;
+
+    setText(nextText);
+    setCursorPos(nextCursor);
+    setDismissedTokenKey(null);
+    setHighlightedIndex(0);
+
+    window.requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(nextCursor, nextCursor);
+      }
+    });
+  }
+
+  function applyMentionSuggestion(account: Account) {
+    if (!activeMention) return;
+    const before = text.slice(0, activeMention.start);
+    const after = text.slice(activeMention.end);
+    const needsSpace = after.length === 0 || !/^\s/.test(after);
+    const insertion = `@${account.acct}${needsSpace ? ' ' : ''}`;
     const nextText = `${before}${insertion}${after}`;
     const nextCursor = before.length + insertion.length;
 
@@ -425,6 +537,7 @@ export function Composer({
       setText(replyTo ? initialMention : '');
       setCursorPos(replyTo ? initialMention.length : 0);
       setRemoteTags([]);
+      setRemoteAccounts([]);
       setDismissedTokenKey(null);
       if (!replyTo) {
         setSpoilerText('');
@@ -444,25 +557,26 @@ export function Composer({
   }
 
   function handleKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (showSuggestionsPopover && suggestions.length > 0) {
+    if (showSuggestionsPopover && activeSuggestionCount > 0) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setHighlightedIndex((prev) => (prev + 1) % suggestions.length);
+        setHighlightedIndex((prev) => (prev + 1) % activeSuggestionCount);
         return;
       }
       if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setHighlightedIndex((prev) => (prev - 1 + suggestions.length) % suggestions.length);
+        setHighlightedIndex(
+          (prev) => (prev - 1 + activeSuggestionCount) % activeSuggestionCount,
+        );
         return;
       }
-      if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+      if ((e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.shiftKey) || e.key === 'Tab') {
         e.preventDefault();
-        applyHashtagSuggestion(suggestions[safeHighlightIndex].tag);
-        return;
-      }
-      if (e.key === 'Tab') {
-        e.preventDefault();
-        applyHashtagSuggestion(suggestions[safeHighlightIndex].tag);
+        if (showHashtagPopover) {
+          applyHashtagSuggestion(hashtagSuggestions[safeHighlightIndex].tag);
+        } else if (showMentionPopover) {
+          applyMentionSuggestion(mentionSuggestions[safeHighlightIndex].account);
+        }
         return;
       }
       if (e.key === 'Escape') {
@@ -546,7 +660,7 @@ export function Composer({
             {text ? `${text}\u200b` : '\u200b'}
           </div>
 
-          {showSuggestionsPopover && (
+          {showHashtagPopover && (
             <div
               className="hashtag-suggestions"
               role="listbox"
@@ -566,10 +680,10 @@ export function Composer({
                 )}
               </div>
 
-              {suggestions.length === 0 ? (
+              {hashtagSuggestions.length === 0 ? (
                 <div className="hashtag-suggestion-empty">Suche passende Hashtags…</div>
               ) : (
-                suggestions.map((item, idx) => (
+                hashtagSuggestions.map((item, idx) => (
                   <button
                     key={item.tag.name.toLowerCase()}
                     type="button"
@@ -591,6 +705,70 @@ export function Composer({
                           {formatCount(item.recentUses)} Beiträge
                         </span>
                       )}
+                    </div>
+                    <span className={`hashtag-match-badge ${item.matchKind}`}>
+                      {item.matchKind === 'exact'
+                        ? 'Vorhanden'
+                        : item.matchKind === 'prefix'
+                          ? 'Vorschlag'
+                          : 'Ähnlich'}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+
+          {showMentionPopover && (
+            <div
+              className="hashtag-suggestions"
+              role="listbox"
+              aria-label="Bekannte Accounts"
+            >
+              <div className="hashtag-suggestions-header">
+                <span className="hashtag-suggestions-title">
+                  <AtSign size={13} />
+                  <span>Bekannte Accounts</span>
+                </span>
+                {searchingAccounts && (
+                  <span
+                    className="spinner"
+                    style={{ width: 13, height: 13, borderWidth: 2 }}
+                    aria-label="Suche Accounts"
+                  />
+                )}
+              </div>
+
+              {mentionSuggestions.length === 0 ? (
+                <div className="hashtag-suggestion-empty">Suche passende Accounts…</div>
+              ) : (
+                mentionSuggestions.map((item, idx) => (
+                  <button
+                    key={item.account.acct.toLowerCase()}
+                    type="button"
+                    role="option"
+                    aria-selected={idx === safeHighlightIndex}
+                    className={`hashtag-suggestion-item ${
+                      idx === safeHighlightIndex ? 'active' : ''
+                    }`}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      applyMentionSuggestion(item.account);
+                    }}
+                    onMouseEnter={() => setHighlightedIndex(idx)}
+                  >
+                    <div className="mention-suggestion-lead">
+                      <img
+                        src={item.account.avatar}
+                        alt=""
+                        className="mention-suggestion-avatar"
+                      />
+                      <div className="hashtag-suggestion-main">
+                        <span className="hashtag-suggestion-name">
+                          {getDisplayName(item.account)}
+                        </span>
+                        <span className="hashtag-suggestion-meta">@{item.account.acct}</span>
+                      </div>
                     </div>
                     <span className={`hashtag-match-badge ${item.matchKind}`}>
                       {item.matchKind === 'exact'

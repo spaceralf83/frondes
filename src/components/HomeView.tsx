@@ -9,6 +9,7 @@ interface HomeViewProps {
   currentUser: Account;
   maxCharacters: number;
   knownHashtags: StatusTag[];
+  knownAccounts: Account[];
   statuses: Status[];
   pendingNewCount: number;
   loading: boolean;
@@ -33,6 +34,7 @@ export function HomeView({
   currentUser,
   maxCharacters,
   knownHashtags,
+  knownAccounts,
   statuses,
   pendingNewCount,
   loading,
@@ -77,6 +79,7 @@ export function HomeView({
           currentUser={currentUser}
           maxCharacters={maxCharacters}
           knownHashtags={knownHashtags}
+          knownAccounts={knownAccounts}
           onSubmit={onCreatePost}
         />
       </div>

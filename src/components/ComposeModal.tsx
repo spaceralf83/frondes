@@ -10,6 +10,7 @@ interface ComposeModalProps {
   currentUser: Account;
   maxCharacters: number;
   knownHashtags: StatusTag[];
+  knownAccounts: Account[];
   replyTo?: Status | null;
   onClose: () => void;
   onSubmit: (payload: CreateStatusPayload) => Promise<void>;
@@ -20,6 +21,7 @@ export function ComposeModal({
   currentUser,
   maxCharacters,
   knownHashtags,
+  knownAccounts,
   replyTo,
   onClose,
   onSubmit,
@@ -87,6 +89,7 @@ export function ComposeModal({
           currentUser={currentUser}
           maxCharacters={maxCharacters}
           knownHashtags={knownHashtags}
+          knownAccounts={knownAccounts}
           replyTo={replyTo}
           placeholder={replyTo ? 'Deine Antwort posten…' : 'Was passiert gerade?'}
           submitLabel={replyTo ? 'Antworten' : 'Posten'}
