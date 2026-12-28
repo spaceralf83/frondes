@@ -31,6 +31,7 @@ import { HomeView } from './components/HomeView';
 import { LoginView } from './components/LoginView';
 import { NotificationsView } from './components/NotificationsView';
 import { ProfileView } from './components/ProfileView';
+import { PwaUpdateModal } from './components/PwaUpdateModal';
 import { RightSidebar } from './components/RightSidebar';
 import { SearchView } from './components/SearchView';
 import { SettingsView, type ThemeMode } from './components/SettingsView';
@@ -173,7 +174,7 @@ export function App() {
   }, []);
 
   const { canInstall, isInstalled, promptInstall } = usePwaInstall();
-  const { updateReady, applyUpdate } = usePwaUpdate();
+  const { updateReady, isUpdating, applyUpdate } = usePwaUpdate();
   const {
     trends: trendingTopics,
     errors: trendingErrors,
@@ -864,15 +865,18 @@ export function App() {
 
   if (!session || !client) {
     return (
-      <LoginView
-        onAuthenticated={(newSession) => {
-          setSession(newSession);
-          setRouteStack([{ view: 'home' }]);
-        }}
-        onStartDemo={handleStartDemo}
-        initialError={authError}
-        isExchangingCallback={isExchangingCallback}
-      />
+      <>
+        <LoginView
+          onAuthenticated={(newSession) => {
+            setSession(newSession);
+            setRouteStack([{ view: 'home' }]);
+          }}
+          onStartDemo={handleStartDemo}
+          initialError={authError}
+          isExchangingCallback={isExchangingCallback}
+        />
+        {isUpdating && <PwaUpdateModal />}
+      </>
     );
   }
 
@@ -1398,7 +1402,7 @@ export function App() {
         />
       )}
 
-      {updateReady && (
+      {updateReady && !isUpdating && (
         <div className="update-banner" role="status" aria-live="polite">
           <span>Neue Version von nit-x verfügbar</span>
           <button
@@ -1411,6 +1415,8 @@ export function App() {
           </button>
         </div>
       )}
+
+      {isUpdating && <PwaUpdateModal />}
 
       {toast && (
         <div className="toast" role="status" aria-live="polite">
