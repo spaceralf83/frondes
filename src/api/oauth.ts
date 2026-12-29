@@ -105,9 +105,13 @@ function generateRandomString(byteLength = 32): string {
   return base64UrlEncode(bytes);
 }
 
-async function generatePkceChallenge(verifier: string): Promise<string | null> {
-  if (!crypto?.subtle) {
-    return null;
+async function generatePkceChallenge(verifier: string): Promise<string> {
+  if (!globalThis.crypto?.subtle) {
+    // Never fall back to a flow without PKCE: WebCrypto is only missing in
+    // insecure contexts (plain HTTP), where OAuth must not run anyway.
+    throw new Error(
+      'Sichere Anmeldung nicht möglich: Dein Browser stellt hier keine WebCrypto-API bereit. Bitte öffne nit-x über HTTPS.',
+    );
   }
   const data = new TextEncoder().encode(verifier);
   const digest = await crypto.subtle.digest('SHA-256', data);
@@ -191,6 +195,12 @@ export async function beginOAuthFlow(
   const isOob = Boolean(options?.useOob);
   const redirectUri = isOob ? 'urn:ietf:wg:oauth:2.0:oob' : getDefaultRedirectUri();
 
+  // Generate CSRF state and PKCE values up front so an insecure context fails
+  // before any app registration request is sent.
+  const state = generateRandomString(24);
+  const codeVerifier = generateRandomString(48);
+  const codeChallenge = await generatePkceChallenge(codeVerifier);
+
   let vapidPublicKey = await getVapidPublicKey(instanceUrl);
   let scopes = vapidPublicKey
     ? `${OAUTH_SCOPES} ${PUSH_OAUTH_SCOPE}`
@@ -208,9 +218,6 @@ export async function beginOAuthFlow(
       vapidPublicKey = appVapidKey;
     }
   }
-  const state = generateRandomString(24);
-  const codeVerifier = generateRandomString(48);
-  const codeChallenge = await generatePkceChallenge(codeVerifier);
 
   const pending: PendingOAuthState = {
     instanceUrl,
@@ -218,7 +225,7 @@ export async function beginOAuthFlow(
     clientSecret: app.client_secret,
     redirectUri,
     state,
-    codeVerifier: codeChallenge ? codeVerifier : '',
+    codeVerifier,
     isOob,
     scopes,
     vapidPublicKey,
@@ -232,15 +239,47 @@ export async function beginOAuthFlow(
     response_type: 'code',
     scope: scopes,
     state,
+    code_challenge: codeChallenge,
+    code_challenge_method: 'S256',
   });
-
-  if (codeChallenge) {
-    params.set('code_challenge', codeChallenge);
-    params.set('code_challenge_method', 'S256');
-  }
 
   const authorizeUrl = `${instanceUrl}/oauth/authorize?${params.toString()}`;
   return { authorizeUrl, pending };
+}
+
+/**
+ * Describes where an authorization code came from: a browser redirect to
+ * `/oauth/callback` (carrying the `state` query parameter, `null` if absent),
+ * or a code the user pasted manually in the OOB flow (`undefined`).
+ */
+export type OAuthCallbackSource = { state: string | null } | undefined;
+
+/**
+ * Verifies that an authorization code belongs to the login flow started in
+ * this browser.
+ *
+ * - Redirect callbacks are only accepted for a pending redirect flow, and the
+ *   `state` parameter is mandatory: a missing value is treated exactly like a
+ *   mismatch. Otherwise an attacker could inject their own authorization code
+ *   via a crafted link (login CSRF).
+ * - Manually pasted codes are only accepted for a pending OOB flow, which has
+ *   no redirect and therefore no state to compare.
+ */
+export function isValidOAuthCallbackState(
+  pending: Pick<PendingOAuthState, 'state' | 'isOob'>,
+  callback: OAuthCallbackSource,
+): boolean {
+  if (callback === undefined) {
+    return Boolean(pending.isOob);
+  }
+  if (pending.isOob) return false;
+  return (
+    typeof callback.state === 'string' &&
+    callback.state.length > 0 &&
+    typeof pending.state === 'string' &&
+    pending.state.length > 0 &&
+    callback.state === pending.state
+  );
 }
 
 export function getPendingOAuthState(): PendingOAuthState | null {
@@ -256,18 +295,31 @@ export function clearPendingOAuthState(): void {
   localStorage.removeItem(PENDING_OAUTH_KEY);
 }
 
+/**
+ * Exchanges an authorization code for an access token.
+ *
+ * @param callback Pass `{ state }` when the code arrived via the redirect to
+ *   `/oauth/callback` (with `state` taken verbatim from the query string, `null`
+ *   if missing). Omit it only for codes the user pasted manually (OOB flow).
+ */
 export async function exchangeCodeForSession(
   code: string,
-  returnedState?: string | null,
+  callback?: { state: string | null },
 ): Promise<AuthSession> {
   const pending = getPendingOAuthState();
   if (!pending) {
     throw new Error('Keine laufende OAuth2-Anmeldung gefunden. Bitte starte den Login erneut.');
   }
 
-  if (!pending.isOob && returnedState && returnedState !== pending.state) {
+  if (!isValidOAuthCallbackState(pending, callback)) {
     clearPendingOAuthState();
-    throw new Error('OAuth2 State stimmt nicht überein (CSRF-Schutz). Bitte erneut anmelden.');
+    throw new Error('OAuth2 State fehlt oder stimmt nicht überein (CSRF-Schutz). Bitte erneut anmelden.');
+  }
+
+  if (!pending.codeVerifier) {
+    // Pending logins created by older versions may lack PKCE; never continue without it.
+    clearPendingOAuthState();
+    throw new Error('Unvollständige OAuth2-Anmeldung (PKCE fehlt). Bitte starte den Login erneut.');
   }
 
   // GoToSocial (fosite) and Mastodon (doorkeeper) both accept application/x-www-form-urlencoded
@@ -279,11 +331,8 @@ export async function exchangeCodeForSession(
     client_secret: pending.clientSecret,
     redirect_uri: pending.redirectUri,
     scope: scopes,
+    code_verifier: pending.codeVerifier,
   });
-
-  if (pending.codeVerifier) {
-    form.set('code_verifier', pending.codeVerifier);
-  }
 
   const tokenRes = await fetch(`${pending.instanceUrl}/oauth/token`, {
     method: 'POST',

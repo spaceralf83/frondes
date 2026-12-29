@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify';
 import type { Account, CustomEmoji } from '../types/mastodon';
+import { buildEmojiMap, filterAllowedClasses, splitTextByEmojis } from './htmlSafety.ts';
 
 export function formatRelativeTime(isoDate: string): string {
   const date = new Date(isoDate);
@@ -60,64 +61,118 @@ export function formatHandle(account: Account, instanceHost?: string): string {
   return `@${account.acct}`;
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/**
+ * Tags allowed in remote status/bio HTML. `img` is intentionally absent:
+ * Mastodon never sends images in `content`, and allowing them would let
+ * posts fetched directly from external instances embed tracking pixels.
+ * Custom emoji images are inserted afterwards by nit-x itself.
+ */
+const STATUS_ALLOWED_TAGS = [
+  'p',
+  'br',
+  'a',
+  'span',
+  'strong',
+  'b',
+  'em',
+  'i',
+  'code',
+  'pre',
+  'blockquote',
+  'ul',
+  'ol',
+  'li',
+  'del',
+];
+
+const STATUS_ALLOWED_ATTR = ['href', 'class', 'rel', 'target', 'title'];
+
+let inertDocument: Document | null = null;
+
+/**
+ * A document without a browsing context: elements created here never load
+ * resources or run handlers, so it is safe for building markup.
+ */
+function getInertDocument(): Document {
+  if (!inertDocument) {
+    inertDocument = document.implementation.createHTMLDocument('');
+  }
+  return inertDocument;
 }
 
-export function replaceCustomEmojis(text: string, emojis?: CustomEmoji[]): string {
-  if (!emojis || emojis.length === 0) return text;
-  let result = text;
-  for (const emoji of emojis) {
-    const safeUrl = DOMPurify.sanitize(emoji.url);
-    const pattern = new RegExp(`:${escapeRegExp(emoji.shortcode)}:`, 'g');
-    result = result.replace(
-      pattern,
-      `<img src="${safeUrl}" alt=":${emoji.shortcode}:" title=":${emoji.shortcode}:" class="custom-emoji" loading="lazy" />`,
-    );
+/**
+ * Replaces `:shortcode:` in all text nodes below `root` with emoji `<img>`
+ * elements. Works on text nodes only, so shortcodes inside attributes are
+ * never touched, and sets every attribute via DOM APIs (no string-built HTML).
+ */
+function insertCustomEmojis(root: Element, emojis?: CustomEmoji[]): void {
+  const emojiMap = buildEmojiMap(emojis);
+  if (emojiMap.size === 0) return;
+
+  const doc = root.ownerDocument;
+  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const textNodes: Text[] = [];
+  while (walker.nextNode()) {
+    textNodes.push(walker.currentNode as Text);
   }
-  return result;
+
+  for (const node of textNodes) {
+    const segments = splitTextByEmojis(node.data, emojiMap);
+    if (segments.length === 1 && segments[0].type === 'text') continue;
+
+    const fragment = doc.createDocumentFragment();
+    for (const segment of segments) {
+      if (segment.type === 'text') {
+        fragment.appendChild(doc.createTextNode(segment.value));
+        continue;
+      }
+      const img = doc.createElement('img');
+      img.setAttribute('src', segment.url);
+      img.setAttribute('alt', `:${segment.shortcode}:`);
+      img.setAttribute('title', `:${segment.shortcode}:`);
+      img.setAttribute('class', 'custom-emoji');
+      img.setAttribute('loading', 'lazy');
+      img.setAttribute('referrerpolicy', 'no-referrer');
+      fragment.appendChild(img);
+    }
+    node.replaceWith(fragment);
+  }
 }
 
 export function sanitizeStatusHtml(html: string, emojis?: CustomEmoji[]): string {
-  const withEmojis = replaceCustomEmojis(html, emojis);
-  const clean = DOMPurify.sanitize(withEmojis, {
-    ALLOWED_TAGS: [
-      'p',
-      'br',
-      'a',
-      'span',
-      'strong',
-      'b',
-      'em',
-      'i',
-      'code',
-      'pre',
-      'blockquote',
-      'ul',
-      'ol',
-      'li',
-      'del',
-      'img',
-    ],
-    ALLOWED_ATTR: ['href', 'class', 'rel', 'target', 'src', 'alt', 'title', 'loading'],
+  // RETURN_DOM yields the <body> of an inert document; nothing here is live.
+  const body = DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: STATUS_ALLOWED_TAGS,
+    ALLOWED_ATTR: STATUS_ALLOWED_ATTR,
+    RETURN_DOM: true,
   });
+  if (!body) return '';
+
+  for (const el of Array.from(body.querySelectorAll('[class]'))) {
+    const allowed = filterAllowedClasses(el.getAttribute('class'));
+    if (allowed) {
+      el.setAttribute('class', allowed);
+    } else {
+      el.removeAttribute('class');
+    }
+  }
 
   // Ensure external links open safely in a new tab
-  return clean.replace(
-    /<a\s+([^>]*href=)/gi,
-    '<a target="_blank" rel="noopener noreferrer" $1',
-  );
+  for (const anchor of Array.from(body.querySelectorAll('a[href]'))) {
+    anchor.setAttribute('target', '_blank');
+    anchor.setAttribute('rel', 'noopener noreferrer');
+  }
+
+  insertCustomEmojis(body, emojis);
+  return body.innerHTML;
 }
 
 export function sanitizeDisplayNameHtml(name: string, emojis?: CustomEmoji[]): string {
-  const escaped = name
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-  return DOMPurify.sanitize(replaceCustomEmojis(escaped, emojis), {
-    ALLOWED_TAGS: ['img'],
-    ALLOWED_ATTR: ['src', 'alt', 'title', 'class', 'loading'],
-  });
+  // The name is only ever treated as text; emoji images are added via DOM APIs.
+  const container = getInertDocument().createElement('span');
+  container.textContent = name;
+  insertCustomEmojis(container, emojis);
+  return container.innerHTML;
 }
 
 export function stripHtml(html: string): string {
