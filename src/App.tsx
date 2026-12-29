@@ -19,6 +19,8 @@ import { createDemoSession, DemoClient } from './api/mockClient';
 import {
   clearPendingOAuthState,
   exchangeCodeForSession,
+  getPendingOAuthState,
+  isValidOAuthCallbackState,
   revokeSession,
   saveSession,
 } from './api/oauth';
@@ -296,15 +298,21 @@ export function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('code');
+    const returnedState = params.get('state');
     const errorParam = params.get('error');
     const errorDesc = params.get('error_description');
 
     if (errorParam) {
-      clearPendingOAuthState();
-      const message = errorDesc || `OAuth2 Fehler: ${errorParam}`;
-      setAuthError(message);
-      if (activeSessionKeyRef.current) {
-        showToast(message);
+      const pending = getPendingOAuthState();
+      // Only trust error redirects that belong to our own pending login. A crafted
+      // ?error=… link must neither abort a running login nor show attacker-chosen text.
+      if (pending && isValidOAuthCallbackState(pending, { state: returnedState })) {
+        clearPendingOAuthState();
+        const message = errorDesc || `OAuth2 Fehler: ${errorParam}`;
+        setAuthError(message);
+        if (activeSessionKeyRef.current) {
+          showToast(message);
+        }
       }
       window.history.replaceState({}, document.title, '/');
       return;
@@ -317,7 +325,7 @@ export function App() {
     setAuthError(null);
     const hadExistingSession = Boolean(activeSessionKeyRef.current);
 
-    exchangeCodeForSession(code, params.get('state'))
+    exchangeCodeForSession(code, { state: returnedState })
       .then((newSession) => {
         if (cancelled) return;
         const nextStore = loadSessionStore();
