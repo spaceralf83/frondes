@@ -14,7 +14,6 @@ import { usePwaInstall } from './hooks/usePwaInstall';
 import { usePwaUpdate } from './hooks/usePwaUpdate';
 import { useTrending } from './hooks/useTrending';
 import { MastodonApiError, MastodonClient, type FediverseClient } from './api/client';
-import type { AggregatedTrend } from './api/trends';
 import { createDemoSession, DemoClient } from './api/mockClient';
 import {
   clearPendingOAuthState,
@@ -34,7 +33,8 @@ import { BookmarksView } from './components/BookmarksView';
 import { BrandLogo } from './components/BrandLogo';
 import { ComposeModal } from './components/ComposeModal';
 import type { ComposerSubmitMeta } from './components/Composer';
-import { FollowListView, type FollowListTab } from './components/FollowListView';
+import { ExitAppDialog } from './components/ExitAppDialog';
+import { FollowListView } from './components/FollowListView';
 import { HomeView } from './components/HomeView';
 import { LoginView } from './components/LoginView';
 import { NotificationsView } from './components/NotificationsView';
@@ -61,8 +61,16 @@ import type {
 import { fetchMediaAsFile, hasScheduledContentChanges } from './utils/editStatus';
 import { removeAccountStatuses } from './utils/accountActions';
 import { extractHashtagsFromStatuses } from './utils/hashtags';
-import type { HashtagTimelineContext } from './utils/hashtagTimeline';
 import { extractKnownAccounts } from './utils/mentions';
+import {
+  createNavigationHistoryState,
+  isSameRoute,
+  isSentinelPop,
+  readNavigationHistoryState,
+  restoreRouteStack,
+  type NavigationHistoryState,
+  type Route,
+} from './utils/navigation';
 import {
   formatScheduledDateTime,
   isScheduledStatus,
@@ -90,23 +98,6 @@ import {
   saveLastReadNotificationId,
 } from './utils/notifications';
 
-type Route =
-  | { view: 'home' }
-  | { view: 'notifications' }
-  | { view: 'trending' }
-  | { view: 'settings' }
-  | { view: 'bookmarks' }
-  | { view: 'scheduled' }
-  | {
-      view: 'search';
-      query: string;
-      trend?: AggregatedTrend;
-      hashtagContext?: HashtagTimelineContext;
-    }
-  | { view: 'profile'; account: Account }
-  | { view: 'follows'; account: Account; tab: FollowListTab }
-  | { view: 'thread'; status: Status };
-
 interface ScrollPosition {
   windowY: number;
   centerTop: number;
@@ -121,6 +112,29 @@ function getInitialRoute(): Route {
     view === 'scheduled'
     ? { view }
     : { view: 'home' };
+}
+
+function getInitialRouteStack(): Route[] {
+  const params = new URLSearchParams(window.location.search);
+  const queryRoute = getInitialRoute();
+  const existing = params.has('view')
+    ? null
+    : readNavigationHistoryState(window.history.state);
+  const initialRoute = existing?.route ?? queryRoute;
+  if (existing) {
+    return Array.from({ length: existing.routeIndex + 1 }, (_, index) =>
+      index === existing.routeIndex ? initialRoute : { view: 'home' },
+    );
+  }
+  return initialRoute.view === 'home'
+    ? [initialRoute]
+    : [{ view: 'home' }, initialRoute];
+}
+
+function getViewLessUrl(): string {
+  const url = new URL(window.location.href);
+  url.searchParams.delete('view');
+  return `${url.pathname}${url.search}${url.hash}`;
 }
 
 const THEME_STORAGE_KEY = 'nitx_theme_v1';
@@ -162,8 +176,14 @@ export function App() {
   } | null>(null);
   const [mobileAccountSwitcherOpen, setMobileAccountSwitcherOpen] = useState(false);
 
-  const [routeStack, setRouteStack] = useState<Route[]>(() => [getInitialRoute()]);
+  const [routeStack, setRouteStack] = useState<Route[]>(getInitialRouteStack);
   const currentRoute = routeStack[routeStack.length - 1];
+  const routeStackRef = useRef(routeStack);
+  const historyStateRef = useRef<NavigationHistoryState | null>(null);
+  const historyIndexRef = useRef(0);
+  const historyInitializedRef = useRef(false);
+  const allowExitRef = useRef(false);
+  const [showExitConfirmation, setShowExitConfirmation] = useState(false);
   const centerColumnRef = useRef<HTMLElement | null>(null);
   const scrollPositionsRef = useRef(new WeakMap<Route, ScrollPosition>());
   const pendingScrollRef = useRef<ScrollPosition | 'top' | null>(null);
@@ -236,6 +256,229 @@ export function App() {
     }, 2800);
   }, []);
 
+  const updateRouteStack = useCallback(
+    (update: Route[] | ((current: Route[]) => Route[])) => {
+      const next = typeof update === 'function' ? update(routeStackRef.current) : update;
+      routeStackRef.current = next;
+      setRouteStack(next);
+      const currentState = historyStateRef.current;
+      const currentRoute = next[next.length - 1];
+      if (currentState && currentRoute) {
+        const nextState = { ...currentState, route: currentRoute };
+        window.history.replaceState(nextState, document.title, window.location.href);
+        historyStateRef.current = nextState;
+      }
+    },
+    [],
+  );
+
+  const scrollToPosition = useCallback((position: ScrollPosition) => {
+    window.scrollTo({ top: position.windowY });
+    centerColumnRef.current?.scrollTo({ top: position.centerTop });
+  }, []);
+
+  useLayoutEffect(() => {
+    const pendingScroll = pendingScrollRef.current;
+    if (!pendingScroll) return;
+    pendingScrollRef.current = null;
+    scrollToPosition(
+      pendingScroll === 'top' ? { windowY: 0, centerTop: 0 } : pendingScroll,
+    );
+  }, [currentRoute, scrollToPosition]);
+
+  const pushSentinel = useCallback(
+    (route: Route, routeIndex: number, historyIndex: number) => {
+      const state = createNavigationHistoryState(route, routeIndex, historyIndex, true);
+      window.history.pushState(state, document.title, window.location.href);
+      historyStateRef.current = state;
+      historyIndexRef.current = historyIndex;
+    },
+    [],
+  );
+
+  const resetNavigationToHome = useCallback(() => {
+    const home: Route = { view: 'home' };
+    const baseIndex = historyIndexRef.current + 1;
+    const baseState = createNavigationHistoryState(home, 0, baseIndex, false);
+    window.history.pushState(baseState, document.title, window.location.href);
+    historyStateRef.current = baseState;
+    historyIndexRef.current = baseIndex;
+    pendingScrollRef.current = 'top';
+    setShowExitConfirmation(false);
+    updateRouteStack([home]);
+    pushSentinel(home, 0, baseIndex + 1);
+  }, [pushSentinel, updateRouteStack]);
+
+  const pushRoute = useCallback(
+    (next: Route) => {
+      const currentStack = routeStackRef.current;
+      const current = currentStack[currentStack.length - 1];
+      if (isSameRoute(current, next)) {
+        scrollToPosition({ windowY: 0, centerTop: 0 });
+        return;
+      }
+
+      scrollPositionsRef.current.set(current, {
+        windowY: window.scrollY,
+        centerTop: centerColumnRef.current?.scrollTop ?? 0,
+      });
+      const currentState = historyStateRef.current;
+      const routeIndex = (currentState?.routeIndex ?? currentStack.length - 1) + 1;
+      const baseIndex = historyIndexRef.current + 1;
+      const baseState = createNavigationHistoryState(next, routeIndex, baseIndex, false);
+      window.history.pushState(baseState, document.title, window.location.href);
+      historyStateRef.current = baseState;
+      historyIndexRef.current = baseIndex;
+      pendingScrollRef.current =
+        current.view === 'thread' && next.view === 'thread' ? null : 'top';
+      setShowExitConfirmation(false);
+      updateRouteStack([...currentStack, next]);
+      if (next.view === 'home') {
+        pushSentinel(next, routeIndex, baseIndex + 1);
+      }
+    },
+    [pushSentinel, scrollToPosition, updateRouteStack],
+  );
+
+  const navigateRoot = pushRoute;
+
+  const goBack = useCallback(() => {
+    if (historyStateRef.current) {
+      window.history.back();
+      return;
+    }
+
+    const currentStack = routeStackRef.current;
+    const current = currentStack[currentStack.length - 1];
+    const previous = currentStack.length > 1 ? currentStack[currentStack.length - 2] : null;
+    if (!previous) {
+      if (current.view === 'home') {
+        setShowExitConfirmation(true);
+      } else {
+        resetNavigationToHome();
+      }
+      return;
+    }
+    pendingScrollRef.current =
+      current.view === 'thread' && previous.view === 'thread'
+        ? null
+        : scrollPositionsRef.current.get(previous) ?? 'top';
+    updateRouteStack(currentStack.slice(0, -1));
+  }, [resetNavigationToHome, updateRouteStack]);
+
+  const cancelExitConfirmation = useCallback(() => {
+    setShowExitConfirmation(false);
+  }, []);
+
+  const confirmExitConfirmation = useCallback(() => {
+    setShowExitConfirmation(false);
+    allowExitRef.current = true;
+    window.history.go(-(historyIndexRef.current + 1));
+    window.close();
+    window.setTimeout(() => {
+      if (!allowExitRef.current) return;
+      allowExitRef.current = false;
+      setShowExitConfirmation(true);
+    }, 500);
+  }, []);
+
+  useEffect(() => {
+    function handlePopState(event: PopStateEvent) {
+      const target = readNavigationHistoryState(event.state);
+      if (allowExitRef.current) {
+        allowExitRef.current = false;
+        if (target) {
+          const home: Route = { view: 'home' };
+          const baseState = createNavigationHistoryState(
+            home,
+            0,
+            target.historyIndex,
+            false,
+          );
+          window.history.replaceState(baseState, document.title, getViewLessUrl());
+          historyStateRef.current = baseState;
+          historyIndexRef.current = target.historyIndex;
+          pendingScrollRef.current = 'top';
+          updateRouteStack([home]);
+          pushSentinel(home, 0, target.historyIndex + 1);
+          window.close();
+        }
+        return;
+      }
+      if (!target) return;
+
+      const currentState = historyStateRef.current;
+      const currentStack = routeStackRef.current;
+      const current = currentStack[currentStack.length - 1];
+      if (currentState && isSentinelPop(currentState, target)) {
+        if (current.view === 'home') {
+          setShowExitConfirmation(true);
+          pushSentinel(current, currentState.routeIndex, target.historyIndex + 1);
+        } else {
+          const home: Route = { view: 'home' };
+          const baseState = createNavigationHistoryState(
+            home,
+            0,
+            target.historyIndex,
+            false,
+          );
+          window.history.replaceState(baseState, document.title, getViewLessUrl());
+          historyStateRef.current = baseState;
+          historyIndexRef.current = target.historyIndex;
+          pendingScrollRef.current = 'top';
+          setShowExitConfirmation(false);
+          updateRouteStack([home]);
+          pushSentinel(home, 0, target.historyIndex + 1);
+        }
+        return;
+      }
+
+      scrollPositionsRef.current.set(current, {
+        windowY: window.scrollY,
+        centerTop: centerColumnRef.current?.scrollTop ?? 0,
+      });
+      const nextStack = restoreRouteStack(currentStack, target.route, target.routeIndex);
+      const nextRoute = nextStack[nextStack.length - 1];
+      pendingScrollRef.current =
+        current.view === 'thread' && nextRoute.view === 'thread'
+          ? null
+          : scrollPositionsRef.current.get(nextRoute) ?? 'top';
+      historyStateRef.current = target;
+      historyIndexRef.current = target.historyIndex;
+      setShowExitConfirmation(false);
+      updateRouteStack(nextStack);
+      if (!target.sentinel && (nextRoute.view === 'home' || target.routeIndex === 0)) {
+        pushSentinel(nextRoute, target.routeIndex, target.historyIndex + 1);
+      }
+    }
+
+    window.addEventListener('popstate', handlePopState);
+    if (!historyInitializedRef.current) {
+      historyInitializedRef.current = true;
+      const existing = readNavigationHistoryState(window.history.state);
+      const currentStack = routeStackRef.current;
+      const current = currentStack[currentStack.length - 1];
+      const routeIndex = existing?.routeIndex ?? currentStack.length - 1;
+      const baseState = createNavigationHistoryState(
+        current,
+        routeIndex,
+        existing?.historyIndex ?? 0,
+        existing?.sentinel ?? false,
+      );
+      window.history.replaceState(baseState, document.title, getViewLessUrl());
+      historyStateRef.current = baseState;
+      historyIndexRef.current = baseState.historyIndex;
+      if (
+        !existing ||
+        (!baseState.sentinel && (current.view === 'home' || routeIndex === 0))
+      ) {
+        pushSentinel(current, routeIndex, baseState.historyIndex + 1);
+      }
+    }
+
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [pushSentinel, updateRouteStack]);
+
   const resetAccountViewState = useCallback(() => {
     setHomeStatuses([]);
     setPendingHomeStatuses([]);
@@ -260,9 +503,8 @@ export function App() {
     latestHomeIdRef.current = undefined;
     latestNotifIdRef.current = undefined;
     lastPollAtRef.current = 0;
-    pendingScrollRef.current = 'top';
-    setRouteStack([{ view: 'home' }]);
-  }, []);
+    resetNavigationToHome();
+  }, [resetNavigationToHome]);
 
   const { canInstall, isInstalled, promptInstall } = usePwaInstall();
   const { updateReady, isUpdating, applyUpdate } = usePwaUpdate();
@@ -314,7 +556,7 @@ export function App() {
           showToast(message);
         }
       }
-      window.history.replaceState({}, document.title, '/');
+      window.history.replaceState(window.history.state, document.title, '/');
       return;
     }
 
@@ -334,7 +576,7 @@ export function App() {
         if (hadExistingSession) {
           showToast(`Angemeldet als ${getQualifiedHandle(newSession)}`);
         }
-        window.history.replaceState({}, document.title, '/');
+        window.history.replaceState(window.history.state, document.title, '/');
       })
       .catch((err) => {
         if (cancelled) return;
@@ -344,7 +586,7 @@ export function App() {
         if (hadExistingSession) {
           showToast(message);
         }
-        window.history.replaceState({}, document.title, '/');
+        window.history.replaceState(window.history.state, document.title, '/');
       })
       .finally(() => {
         if (!cancelled) setIsExchangingCallback(false);
@@ -359,7 +601,11 @@ export function App() {
     const url = new URL(window.location.href);
     if (!url.searchParams.has('view')) return;
     url.searchParams.delete('view');
-    window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`);
+    window.history.replaceState(
+      window.history.state,
+      document.title,
+      `${url.pathname}${url.search}${url.hash}`,
+    );
   }, []);
 
   const sessionInstanceUrl = session?.instanceUrl;
@@ -375,55 +621,6 @@ export function App() {
           accessToken: sessionAccessToken,
         });
   }, [activeSessionKey, sessionInstanceUrl, sessionAccessToken, sessionIsDemo]);
-
-  // Navigation helpers
-  const scrollToPosition = useCallback((position: ScrollPosition) => {
-    window.scrollTo({ top: position.windowY });
-    centerColumnRef.current?.scrollTo({ top: position.centerTop });
-  }, []);
-
-  useLayoutEffect(() => {
-    const pendingScroll = pendingScrollRef.current;
-    if (!pendingScroll) return;
-    pendingScrollRef.current = null;
-    scrollToPosition(
-      pendingScroll === 'top' ? { windowY: 0, centerTop: 0 } : pendingScroll,
-    );
-  }, [currentRoute, scrollToPosition]);
-
-  const navigateRoot = useCallback((next: Route) => {
-    pendingScrollRef.current = 'top';
-    setRouteStack([next]);
-  }, []);
-
-  const pushRoute = useCallback(
-    (next: Route) => {
-      scrollPositionsRef.current.set(currentRoute, {
-        windowY: window.scrollY,
-        centerTop: centerColumnRef.current?.scrollTop ?? 0,
-      });
-      if (currentRoute.view === 'thread' && next.view === 'thread') {
-        pendingScrollRef.current = null;
-      } else {
-        pendingScrollRef.current = 'top';
-      }
-      setRouteStack((prev) => [...prev, next]);
-    },
-    [currentRoute],
-  );
-
-  const goBack = useCallback(() => {
-    const previousRoute =
-      routeStack.length > 1 ? routeStack[routeStack.length - 2] : null;
-    if (currentRoute.view === 'thread' && previousRoute?.view === 'thread') {
-      pendingScrollRef.current = null;
-    } else {
-      pendingScrollRef.current = previousRoute
-        ? scrollPositionsRef.current.get(previousRoute) ?? 'top'
-        : 'top';
-    }
-    setRouteStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : [{ view: 'home' }]));
-  }, [currentRoute.view, routeStack]);
 
   const handleSelectHashtag = useCallback(
     (hashtag: string, posterInstanceUrl?: string) => {
@@ -787,7 +984,7 @@ export function App() {
               : st.reblog,
         })),
       );
-      setRouteStack((prev) =>
+      updateRouteStack((prev) =>
         prev.map((r) =>
           (r.view === 'profile' || r.view === 'follows') && r.account.id === updated.id
             ? { ...r, account: updated }
@@ -797,7 +994,7 @@ export function App() {
       showToast('Profil aktualisiert');
       return updated;
     },
-    [client, activeSessionKey, showToast],
+    [client, activeSessionKey, showToast, updateRouteStack],
   );
 
   // Status actions (Create, Reply, Schedule, Like, Boost, Delete)
@@ -894,7 +1091,7 @@ export function App() {
           n.status && n.status.id === target.id ? { ...n, status: updated } : n,
         ),
       );
-      setRouteStack((prev) =>
+      updateRouteStack((prev) =>
         prev.map((r) =>
           r.view === 'thread' && r.status.id === target.id ? { ...r, status: updated } : r,
         ),
@@ -902,7 +1099,7 @@ export function App() {
       setLastEditedStatus(updated);
       showToast('Beitrag aktualisiert');
     },
-    [client, showToast],
+    [client, showToast, updateRouteStack],
   );
 
   const handleEditScheduledStatus = useCallback(
@@ -1320,6 +1517,13 @@ export function App() {
     [homeStatuses, bookmarks, notifications, session],
   );
 
+  const exitConfirmationDialog = showExitConfirmation ? (
+    <ExitAppDialog
+      onCancel={cancelExitConfirmation}
+      onConfirm={confirmExitConfirmation}
+    />
+  ) : null;
+
   if (!session || !client) {
     return (
       <>
@@ -1330,6 +1534,7 @@ export function App() {
           isExchangingCallback={isExchangingCallback}
         />
         {isUpdating && <PwaUpdateModal />}
+        {exitConfirmationDialog}
       </>
     );
   }
@@ -1954,6 +2159,8 @@ export function App() {
       )}
 
       {isUpdating && <PwaUpdateModal />}
+
+      {exitConfirmationDialog}
 
       {toast && (
         <div className="toast" role="status" aria-live="polite">
