@@ -27,7 +27,7 @@ export function BrandLogo({ size = 28, className }: BrandLogoProps) {
         d="M19 45V21H25.5L39 39.5V21H45.5V45H39L25.5 26.5V45H19Z"
         fill="currentColor"
       />
-      <circle cx="48" cy="16" r="4.5" fill="var(--accent)" />
+      <circle cx="48" cy="16" r="4.5" fill="var(--brand-dot, var(--accent))" />
     </svg>
   );
 }

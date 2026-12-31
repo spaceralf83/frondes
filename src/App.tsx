@@ -531,7 +531,11 @@ export function App() {
               ? '#f0f4f9'
               : theme === 'googly-light'
                 ? '#f8fafd'
-                : '#ffffff';
+                : theme === 'solarpunk'
+                  ? '#f3f0e6'
+                  : theme === 'solarpunk-dusk'
+                    ? '#0e1713'
+                    : '#ffffff';
       metaTheme.setAttribute('content', color);
     }
   }, [theme]);
