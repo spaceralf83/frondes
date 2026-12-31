@@ -158,7 +158,7 @@ function patchStatusInList(
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    return isThemeMode(saved) ? saved : 'dark';
+    return isThemeMode(saved) ? saved : 'solarpunk';
   });
 
   const [sessionStore, setSessionStore] = useState<SessionStore>(() => loadSessionStore());
