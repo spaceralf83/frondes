@@ -23,7 +23,14 @@ import {
 } from '../utils/trendInstances';
 import { PushNotificationSettings } from './PushNotificationSettings';
 
-export type ThemeMode = 'dark' | 'dim' | 'light' | 'googly' | 'googly-light';
+export type ThemeMode =
+  | 'dark'
+  | 'dim'
+  | 'light'
+  | 'googly'
+  | 'googly-light'
+  | 'solarpunk'
+  | 'solarpunk-dusk';
 
 export const THEME_OPTIONS: ReadonlyArray<{ mode: ThemeMode; label: string }> = [
   { mode: 'dark', label: 'Schwarz' },
@@ -31,6 +38,8 @@ export const THEME_OPTIONS: ReadonlyArray<{ mode: ThemeMode; label: string }> = 
   { mode: 'light', label: 'Hell' },
   { mode: 'googly', label: 'Googly' },
   { mode: 'googly-light', label: 'Googly light' },
+  { mode: 'solarpunk', label: 'Hellgrün' },
+  { mode: 'solarpunk-dusk', label: 'Dunkelgrün' },
 ];
 
 export function isThemeMode(value: string | null): value is ThemeMode {
