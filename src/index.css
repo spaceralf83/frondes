@@ -2945,6 +2945,49 @@ select {
   min-height: 24px;
 }
 
+.exit-app-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg-modal-backdrop);
+  backdrop-filter: blur(4px);
+}
+
+.exit-app-dialog {
+  width: 100%;
+  max-width: 340px;
+  padding: 24px;
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-popover);
+}
+
+.exit-app-dialog-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.exit-app-dialog-description {
+  margin: 10px 0 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.exit-app-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+}
+
 /* ===========================
    States, Load More, Toast
    =========================== */
