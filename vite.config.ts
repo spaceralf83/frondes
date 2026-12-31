@@ -90,6 +90,8 @@ export default defineConfig(({ command }) => {
         injectRegister: false,
         includeAssets: [
           'favicon.svg',
+          'favicon-16x16.png',
+          'favicon-32x32.png',
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
@@ -105,8 +107,8 @@ export default defineConfig(({ command }) => {
           scope: '/',
           display: 'standalone',
           orientation: 'portrait-primary',
-          background_color: '#000000',
-          theme_color: '#000000',
+          background_color: '#f3f0e6',
+          theme_color: '#f3f0e6',
           categories: ['social', 'communication'],
           icons: [
             {
