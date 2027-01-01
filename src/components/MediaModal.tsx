@@ -18,6 +18,8 @@ export function MediaModal({ items, initialIndex, onClose }: MediaModalProps) {
   const safeIndex = Math.max(0, Math.min(currentIndex, items.length - 1));
   const activeMedia = items[safeIndex];
   const hasMultiple = items.length > 1;
+  const isVideo = activeMedia?.type === 'video' || activeMedia?.type === 'gifv';
+  const isImage = Boolean(activeMedia) && !isVideo;
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -44,9 +46,21 @@ export function MediaModal({ items, initialIndex, onClose }: MediaModalProps) {
     };
   }, [items.length, onClose]);
 
-  if (!activeMedia) return null;
+  useEffect(() => {
+    if (!isImage) return;
 
-  const isVideo = activeMedia.type === 'video' || activeMedia.type === 'gifv';
+    const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (!viewport) return;
+
+    const previousContent = viewport.content;
+    viewport.content = 'width=device-width, initial-scale=1.0, viewport-fit=cover';
+
+    return () => {
+      viewport.content = previousContent;
+    };
+  }, [isImage]);
+
+  if (!activeMedia) return null;
 
   function showPrevious() {
     setCurrentIndex((prev) => (prev - 1 + items.length) % items.length);
