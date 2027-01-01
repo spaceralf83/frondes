@@ -37,6 +37,7 @@ import { ExitAppDialog } from './components/ExitAppDialog';
 import { FollowListView } from './components/FollowListView';
 import { HomeView } from './components/HomeView';
 import { LoginView } from './components/LoginView';
+import { MobileRadialMenu } from './components/MobileRadialMenu';
 import { NotificationsView } from './components/NotificationsView';
 import { ProfileView } from './components/ProfileView';
 import { PwaUpdateModal } from './components/PwaUpdateModal';
@@ -2539,104 +2540,97 @@ export function App() {
         onOpenSettings={() => navigateRoot({ view: 'settings' })}
       />
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="mobile-nav" aria-label="Mobile Navigation">
-        <button
-          type="button"
-          className={`mobile-nav-btn ${currentRoute.view === 'home' ? 'active' : ''}`}
-          onClick={() => navigateRoot({ view: 'home' })}
-          aria-label="Startseite"
-        >
-          <Home size={24} />
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-btn ${currentRoute.view === 'search' ? 'active' : ''}`}
-          onClick={() => navigateRoot({ view: 'search', query: '' })}
-          aria-label="Suchen"
-        >
-          <Search size={24} />
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-btn ${currentRoute.view === 'trending' ? 'active' : ''}`}
-          onClick={() => navigateRoot({ view: 'trending' })}
-          aria-label="Trending"
-        >
-          <TrendingUp size={24} />
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-btn ${currentRoute.view === 'notifications' ? 'active' : ''}`}
-          onClick={() => {
-            navigateRoot({ view: 'notifications' });
-            void loadNotifications();
-          }}
-          aria-label={`Mitteilungen${unreadNotifCount > 0 ? `, ${unreadNotifCount} neu` : ''}`}
-        >
-          <span className="nav-icon-wrap">
-            <Bell size={24} />
-            {unreadNotifCount > 0 && currentRoute.view !== 'notifications' && (
-              <span className="nav-unread-badge" aria-hidden="true">
-                {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
-              </span>
-            )}
-          </span>
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-btn ${currentRoute.view === 'bookmarks' ? 'active' : ''}`}
-          onClick={() => {
-            navigateRoot({ view: 'bookmarks' });
-            void loadBookmarks();
-          }}
-          aria-label="Lesezeichen"
-        >
-          <Bookmark size={24} />
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-btn ${currentRoute.view === 'scheduled' ? 'active' : ''}`}
-          onClick={() => {
-            navigateRoot({ view: 'scheduled' });
-            if (!offlineSettings.enabled) void loadScheduledStatuses();
-          }}
-          aria-label={
-            offlineSettings.enabled
+      {/* Mobile Radial Menu */}
+      <MobileRadialMenu
+        items={[
+          {
+            id: 'home',
+            label: 'Startseite',
+            icon: <Home size={24} />,
+            active: currentRoute.view === 'home',
+            onSelect: () => navigateRoot({ view: 'home' }),
+          },
+          {
+            id: 'search',
+            label: 'Suchen',
+            icon: <Search size={24} />,
+            active: currentRoute.view === 'search',
+            onSelect: () => navigateRoot({ view: 'search', query: '' }),
+          },
+          {
+            id: 'trending',
+            label: 'Trending',
+            icon: <TrendingUp size={24} />,
+            active: currentRoute.view === 'trending',
+            onSelect: () => navigateRoot({ view: 'trending' }),
+          },
+          {
+            id: 'notifications',
+            label:
+              unreadNotifCount > 0
+                ? `Mitteilungen, ${unreadNotifCount} neu`
+                : 'Mitteilungen',
+            icon: <Bell size={24} />,
+            active: currentRoute.view === 'notifications',
+            badge:
+              unreadNotifCount > 0 && currentRoute.view !== 'notifications'
+                ? unreadNotifCount > 99
+                  ? '99+'
+                  : String(unreadNotifCount)
+                : undefined,
+            onSelect: () => {
+              navigateRoot({ view: 'notifications' });
+              void loadNotifications();
+            },
+          },
+          {
+            id: 'bookmarks',
+            label: 'Lesezeichen',
+            icon: <Bookmark size={24} />,
+            active: currentRoute.view === 'bookmarks',
+            onSelect: () => {
+              navigateRoot({ view: 'bookmarks' });
+              void loadBookmarks();
+            },
+          },
+          {
+            id: 'scheduled',
+            label: offlineSettings.enabled
               ? `Postausgang und geplante Beiträge${scheduledBadgeCount > 0 ? `, ${scheduledBadgeCount} Einträge` : ''}`
-              : `Geplante Beiträge${scheduledBadgeCount > 0 ? `, ${scheduledBadgeCount} geplant` : ''}`
-          }
-        >
-          <span className="nav-icon-wrap">
-            <CalendarClock size={24} />
-            {scheduledBadgeCount > 0 && (
-              <span className="nav-unread-badge" aria-hidden="true">
-                {scheduledBadgeCount > 99 ? '99+' : scheduledBadgeCount}
-              </span>
-            )}
-          </span>
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-btn ${
-            currentRoute.view === 'profile' && currentRoute.account.id === currentUser.id
-              ? 'active'
-              : ''
-          }`}
-          onClick={() => navigateRoot({ view: 'profile', account: currentUser })}
-          aria-label="Profil"
-        >
-          <img src={currentUser.avatar} alt="" className="mobile-nav-avatar" />
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-btn ${currentRoute.view === 'settings' ? 'active' : ''}`}
-          onClick={() => navigateRoot({ view: 'settings' })}
-          aria-label="Einstellungen"
-        >
-          <Settings size={24} />
-        </button>
-      </nav>
+              : `Geplante Beiträge${scheduledBadgeCount > 0 ? `, ${scheduledBadgeCount} geplant` : ''}`,
+            icon: <CalendarClock size={24} />,
+            active: currentRoute.view === 'scheduled',
+            badge:
+              scheduledBadgeCount > 0
+                ? scheduledBadgeCount > 99
+                  ? '99+'
+                  : String(scheduledBadgeCount)
+                : undefined,
+            onSelect: () => {
+              navigateRoot({ view: 'scheduled' });
+              if (!offlineSettings.enabled) void loadScheduledStatuses();
+            },
+          },
+          {
+            id: 'profile',
+            label: 'Profil',
+            icon: (
+              <img src={currentUser.avatar} alt="" className="radial-menu-avatar" />
+            ),
+            active:
+              currentRoute.view === 'profile' &&
+              currentRoute.account.id === currentUser.id,
+            onSelect: () => navigateRoot({ view: 'profile', account: currentUser }),
+          },
+          {
+            id: 'settings',
+            label: 'Einstellungen',
+            icon: <Settings size={24} />,
+            active: currentRoute.view === 'settings',
+            onSelect: () => navigateRoot({ view: 'settings' }),
+          },
+        ]}
+      />
 
       {/* Mobile Floating Compose Button */}
       {showMobileFab && (
