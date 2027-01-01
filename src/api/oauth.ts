@@ -1,9 +1,7 @@
 import type { Account, AuthSession, OAuthAppRegistration } from '../types/mastodon';
 import {
   getActiveSession,
-  getSessionKey,
   loadSessionStore,
-  removeSessionFromStore,
   saveSessionStore,
   type SessionStore,
   upsertSessionInStore,
@@ -404,10 +402,8 @@ export function clearSession(): void {
   saveSessionStore({ sessions: [], activeKey: null });
 }
 
-export async function revokeSession(session: AuthSession): Promise<SessionStore> {
-  const next = removeSessionFromStore(loadSessionStore(), getSessionKey(session));
-  saveSessionStore(next);
-  if (session.isDemo) return next;
+export async function revokeSession(session: AuthSession): Promise<void> {
+  if (session.isDemo) return;
   try {
     const form = new URLSearchParams({
       client_id: session.clientId,
@@ -424,5 +420,4 @@ export async function revokeSession(session: AuthSession): Promise<SessionStore>
   } catch {
     // Best-effort revoke
   }
-  return next;
 }

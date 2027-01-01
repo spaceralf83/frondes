@@ -59,6 +59,12 @@ import type {
   UpdateProfilePayload,
 } from './types/mastodon';
 import { fetchMediaAsFile, hasScheduledContentChanges } from './utils/editStatus';
+import {
+  createAccountRequestGuard,
+  getOrCreateSingleFlight,
+  isAbortError,
+  type SingleFlight,
+} from './utils/asyncGuards';
 import { removeAccountStatuses } from './utils/accountActions';
 import { extractHashtagsFromStatuses } from './utils/hashtags';
 import { extractKnownAccounts } from './utils/mentions';
@@ -82,6 +88,7 @@ import {
   getSessionHost,
   getSessionKey,
   loadSessionStore,
+  removeSessionFromStore,
   saveSessionStore,
   switchSessionInStore,
   type SessionStore,
@@ -166,6 +173,22 @@ export function App() {
   const activeSessionKey = session ? getSessionKey(session) : null;
   const activeSessionKeyRef = useRef<string | null>(activeSessionKey);
   activeSessionKeyRef.current = activeSessionKey;
+  const accountEpochRef = useRef(0);
+  const accountAbortRef = useRef<AbortController | null>(null);
+  const homeRequestIdRef = useRef(0);
+  const notificationsRequestIdRef = useRef(0);
+  const scheduledRequestIdRef = useRef(0);
+  const bookmarksRequestIdRef = useRef(0);
+  const oauthExchangeRef = useRef<SingleFlight<AuthSession> | null>(null);
+  const getAccountRequestGuard = useCallback((key: string) => {
+    const epoch = accountEpochRef.current;
+    return createAccountRequestGuard(
+      key,
+      epoch,
+      () => activeSessionKeyRef.current,
+      () => accountEpochRef.current,
+    );
+  }, []);
   const notificationReadKey = getNotificationReadKey(session);
   const [isExchangingCallback, setIsExchangingCallback] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -480,18 +503,29 @@ export function App() {
   }, [pushSentinel, updateRouteStack]);
 
   const resetAccountViewState = useCallback(() => {
+    accountEpochRef.current += 1;
+    accountAbortRef.current?.abort();
+    accountAbortRef.current = null;
     setHomeStatuses([]);
     setPendingHomeStatuses([]);
     setHomeNextMaxId(null);
+    setHomeLoading(false);
+    setHomeLoadingMore(false);
     setHomeError(null);
     setNotifications([]);
     setNotifNextMaxId(null);
+    setNotifLoading(false);
+    setNotifLoadingMore(false);
     setNotifError(null);
     setBookmarks([]);
     setBookmarksNextMaxId(null);
+    setBookmarksLoading(false);
+    setBookmarksLoadingMore(false);
     setBookmarksError(null);
     setScheduledStatuses([]);
     setScheduledNextMaxId(null);
+    setScheduledLoading(false);
+    setScheduledLoadingMore(false);
     setScheduledError(null);
     setRelationships({});
     setInstanceInfo(null);
@@ -570,8 +604,22 @@ export function App() {
     setIsExchangingCallback(true);
     setAuthError(null);
     const hadExistingSession = Boolean(activeSessionKeyRef.current);
+    const exchange = getOrCreateSingleFlight(
+      oauthExchangeRef.current,
+      `${code}|${returnedState ?? ''}`,
+      () => exchangeCodeForSession(code, { state: returnedState }),
+    );
+    oauthExchangeRef.current = exchange;
+    void exchange.promise.then(
+      () => {
+        if (oauthExchangeRef.current === exchange) oauthExchangeRef.current = null;
+      },
+      () => {
+        if (oauthExchangeRef.current === exchange) oauthExchangeRef.current = null;
+      },
+    );
 
-    exchangeCodeForSession(code, { state: returnedState })
+    exchange.promise
       .then((newSession) => {
         if (cancelled) return;
         const nextStore = loadSessionStore();
@@ -643,21 +691,38 @@ export function App() {
   );
 
   // Data loaders
-  const loadHomeTimeline = useCallback(async () => {
-    if (!client) return;
-    setHomeLoading(true);
-    setHomeError(null);
-    try {
-      const page = await client.getHomeTimeline();
-      setHomeStatuses(page.items);
-      setPendingHomeStatuses([]);
-      setHomeNextMaxId(page.nextMaxId);
-    } catch (err) {
-      setHomeError(err instanceof Error ? err.message : 'Home-Timeline konnte nicht geladen werden.');
-    } finally {
-      setHomeLoading(false);
-    }
-  }, [client]);
+  const loadHomeTimeline = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!client || !activeSessionKey) return;
+      const requestId = ++homeRequestIdRef.current;
+      const isCurrentAccount = getAccountRequestGuard(activeSessionKey);
+      const requestSignal = signal ?? accountAbortRef.current?.signal;
+      const isCurrent = () => requestId === homeRequestIdRef.current && isCurrentAccount();
+      if (!isCurrent() || requestSignal?.aborted) return;
+      setHomeLoading(true);
+      setHomeError(null);
+      try {
+        const page = await client.getHomeTimeline(
+          undefined,
+          undefined,
+          undefined,
+          requestSignal,
+        );
+        if (!isCurrent()) return;
+        setHomeStatuses(page.items);
+        setPendingHomeStatuses([]);
+        setHomeNextMaxId(page.nextMaxId);
+      } catch (err) {
+        if (!isCurrent() || isAbortError(err)) return;
+        setHomeError(
+          err instanceof Error ? err.message : 'Home-Timeline konnte nicht geladen werden.',
+        );
+      } finally {
+        if (isCurrent()) setHomeLoading(false);
+      }
+    },
+    [client, activeSessionKey, getAccountRequestGuard],
+  );
 
   const handleShowNewPosts = useCallback(() => {
     setPendingHomeStatuses((pending) => {
@@ -672,64 +737,115 @@ export function App() {
   }, []);
 
   const loadMoreHome = useCallback(async () => {
-    if (!client || !homeNextMaxId || homeLoadingMore) return;
+    if (!client || !activeSessionKey || !homeNextMaxId || homeLoadingMore) return;
+    const isCurrent = getAccountRequestGuard(activeSessionKey);
+    const requestSignal = accountAbortRef.current?.signal;
+    if (!isCurrent() || requestSignal?.aborted) return;
     setHomeLoadingMore(true);
     try {
-      const page = await client.getHomeTimeline(homeNextMaxId);
+      const page = await client.getHomeTimeline(
+        homeNextMaxId,
+        undefined,
+        undefined,
+        requestSignal,
+      );
+      if (!isCurrent()) return;
       setHomeStatuses((prev) => {
         const existing = new Set(prev.map((s) => s.id));
         const unique = page.items.filter((s) => !existing.has(s.id));
         return [...prev, ...unique];
       });
       setHomeNextMaxId(page.nextMaxId);
-    } finally {
-      setHomeLoadingMore(false);
-    }
-  }, [client, homeNextMaxId, homeLoadingMore]);
-
-  const loadNotifications = useCallback(async () => {
-    if (!client) return;
-    setNotifLoading(true);
-    setNotifError(null);
-    try {
-      const page = await client.getNotifications();
-      setNotifications(page.items);
-      setNotifNextMaxId(page.nextMaxId);
     } catch (err) {
-      setNotifError(
-        err instanceof Error ? err.message : 'Mitteilungen konnten nicht geladen werden.',
-      );
+      if (!isCurrent() || isAbortError(err)) return;
+      setHomeError(err instanceof Error ? err.message : 'Weitere Beiträge konnten nicht geladen werden.');
     } finally {
-      setNotifLoading(false);
+      if (isCurrent()) setHomeLoadingMore(false);
     }
-  }, [client]);
+  }, [client, activeSessionKey, homeNextMaxId, homeLoadingMore, getAccountRequestGuard]);
+
+  const loadNotifications = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!client || !activeSessionKey) return;
+      const requestId = ++notificationsRequestIdRef.current;
+      const isCurrentAccount = getAccountRequestGuard(activeSessionKey);
+      const requestSignal = signal ?? accountAbortRef.current?.signal;
+      const isCurrent = () =>
+        requestId === notificationsRequestIdRef.current && isCurrentAccount();
+      if (!isCurrent() || requestSignal?.aborted) return;
+      setNotifLoading(true);
+      setNotifError(null);
+      try {
+        const page = await client.getNotifications(
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          requestSignal,
+        );
+        if (!isCurrent()) return;
+        setNotifications(page.items);
+        setNotifNextMaxId(page.nextMaxId);
+      } catch (err) {
+        if (!isCurrent() || isAbortError(err)) return;
+        setNotifError(
+          err instanceof Error ? err.message : 'Mitteilungen konnten nicht geladen werden.',
+        );
+      } finally {
+        if (isCurrent()) setNotifLoading(false);
+      }
+    },
+    [client, activeSessionKey, getAccountRequestGuard],
+  );
 
   const loadMoreNotifications = useCallback(async () => {
-    if (!client || !notifNextMaxId || notifLoadingMore) return;
+    if (!client || !activeSessionKey || !notifNextMaxId || notifLoadingMore) return;
+    const isCurrent = getAccountRequestGuard(activeSessionKey);
+    const requestSignal = accountAbortRef.current?.signal;
+    if (!isCurrent() || requestSignal?.aborted) return;
     setNotifLoadingMore(true);
     try {
-      const page = await client.getNotifications(notifNextMaxId);
+      const page = await client.getNotifications(
+        notifNextMaxId,
+        undefined,
+        undefined,
+        undefined,
+        requestSignal,
+      );
+      if (!isCurrent()) return;
       setNotifications((prev) => {
         const existing = new Set(prev.map((n) => n.id));
         const unique = page.items.filter((n) => !existing.has(n.id));
         return [...prev, ...unique];
       });
       setNotifNextMaxId(page.nextMaxId);
+    } catch (err) {
+      if (!isCurrent() || isAbortError(err)) return;
+      setNotifError(
+        err instanceof Error ? err.message : 'Weitere Mitteilungen konnten nicht geladen werden.',
+      );
     } finally {
-      setNotifLoadingMore(false);
+      if (isCurrent()) setNotifLoadingMore(false);
     }
-  }, [client, notifNextMaxId, notifLoadingMore]);
+  }, [client, activeSessionKey, notifNextMaxId, notifLoadingMore, getAccountRequestGuard]);
 
   const loadScheduledStatuses = useCallback(
-    async (options?: { silentUnsupported?: boolean }) => {
-      if (!client) return;
+    async (options?: { silentUnsupported?: boolean }, signal?: AbortSignal) => {
+      if (!client || !activeSessionKey) return;
+      const requestId = ++scheduledRequestIdRef.current;
+      const isCurrentAccount = getAccountRequestGuard(activeSessionKey);
+      const requestSignal = signal ?? accountAbortRef.current?.signal;
+      const isCurrent = () => requestId === scheduledRequestIdRef.current && isCurrentAccount();
+      if (!isCurrent() || requestSignal?.aborted) return;
       setScheduledLoading(true);
       setScheduledError(null);
       try {
-        const page = await client.getScheduledStatuses(undefined, 20);
+        const page = await client.getScheduledStatuses(undefined, 20, requestSignal);
+        if (!isCurrent()) return;
         setScheduledStatuses(sortScheduledStatuses(page.items));
         setScheduledNextMaxId(page.nextMaxId);
       } catch (err) {
+        if (!isCurrent() || isAbortError(err)) return;
         if (err instanceof MastodonApiError && (err.status === 404 || err.status === 501)) {
           setScheduledStatuses([]);
           setScheduledNextMaxId(null);
@@ -746,17 +862,21 @@ export function App() {
           );
         }
       } finally {
-        setScheduledLoading(false);
+        if (isCurrent()) setScheduledLoading(false);
       }
     },
-    [client],
+    [client, activeSessionKey, getAccountRequestGuard],
   );
 
   const loadMoreScheduledStatuses = useCallback(async () => {
-    if (!client || !scheduledNextMaxId || scheduledLoadingMore) return;
+    if (!client || !activeSessionKey || !scheduledNextMaxId || scheduledLoadingMore) return;
+    const isCurrent = getAccountRequestGuard(activeSessionKey);
+    const requestSignal = accountAbortRef.current?.signal;
+    if (!isCurrent() || requestSignal?.aborted) return;
     setScheduledLoadingMore(true);
     try {
-      const page = await client.getScheduledStatuses(scheduledNextMaxId, 20);
+      const page = await client.getScheduledStatuses(scheduledNextMaxId, 20, requestSignal);
+      if (!isCurrent()) return;
       setScheduledStatuses((prev) => {
         const seen = new Set(prev.map((s) => s.id));
         const fresh = page.items.filter((s) => !seen.has(s.id));
@@ -764,31 +884,36 @@ export function App() {
       });
       setScheduledNextMaxId(page.nextMaxId);
     } catch (err) {
+      if (!isCurrent() || isAbortError(err)) return;
       showToast(err instanceof Error ? err.message : 'Fehler beim Nachladen');
     } finally {
-      setScheduledLoadingMore(false);
+      if (isCurrent()) setScheduledLoadingMore(false);
     }
-  }, [client, scheduledNextMaxId, scheduledLoadingMore, showToast]);
+  }, [client, activeSessionKey, scheduledNextMaxId, scheduledLoadingMore, showToast, getAccountRequestGuard]);
 
   // Initial load on login / account switch
   useEffect(() => {
     if (!client || !activeSessionKey) return;
     let cancelled = false;
     const targetSessionKey = activeSessionKey;
-    void loadHomeTimeline();
-    void loadNotifications();
-    void loadScheduledStatuses({ silentUnsupported: true });
+    const isCurrentAccount = getAccountRequestGuard(targetSessionKey);
+    const controller = new AbortController();
+    accountAbortRef.current?.abort();
+    accountAbortRef.current = controller;
+    void loadHomeTimeline(controller.signal);
+    void loadNotifications(controller.signal);
+    void loadScheduledStatuses({ silentUnsupported: true }, controller.signal);
     void client
-      .getInstanceInfo()
+      .getInstanceInfo(controller.signal)
       .then((info) => {
-        if (!cancelled) setInstanceInfo(info);
+        if (!cancelled && isCurrentAccount()) setInstanceInfo(info);
       })
       .catch(() => {});
     if (!client.isDemo) {
       void client
-        .verifyCredentials()
+        .verifyCredentials(controller.signal)
         .then((freshAccount) => {
-          if (cancelled) return;
+          if (cancelled || !isCurrentAccount()) return;
           setSessionStore((prev) => {
             const next = updateSessionAccountInStore(prev, targetSessionKey, freshAccount);
             if (next !== prev) saveSessionStore(next);
@@ -799,8 +924,10 @@ export function App() {
     }
     return () => {
       cancelled = true;
+      controller.abort();
+      if (accountAbortRef.current === controller) accountAbortRef.current = null;
     };
-  }, [client, activeSessionKey, loadHomeTimeline, loadNotifications, loadScheduledStatuses]);
+  }, [client, activeSessionKey, loadHomeTimeline, loadNotifications, loadScheduledStatuses, getAccountRequestGuard]);
 
   useEffect(() => {
     if (currentRoute.view !== 'notifications' || !notificationReadKey) return;
@@ -895,11 +1022,15 @@ export function App() {
 
   // Relationships
   const ensureRelationships = useCallback(
-    async (ids: string[]) => {
-      if (!client || ids.length === 0) return;
+    async (ids: string[], signal?: AbortSignal) => {
+      if (!client || !activeSessionKey || ids.length === 0) return;
+      const isCurrent = getAccountRequestGuard(activeSessionKey);
+      const requestSignal = signal ?? accountAbortRef.current?.signal;
+      if (!isCurrent() || requestSignal?.aborted) return;
       const uniqueIds = Array.from(new Set(ids));
       try {
-        const rels = await client.getRelationships(uniqueIds);
+        const rels = await client.getRelationships(uniqueIds, requestSignal);
+        if (!isCurrent()) return;
         setRelationships((prev) => {
           const next = { ...prev };
           for (const rel of rels) {
@@ -911,32 +1042,37 @@ export function App() {
         // Non-fatal
       }
     },
-    [client],
+    [client, activeSessionKey, getAccountRequestGuard],
   );
 
   const handleToggleFollow = useCallback(
     async (accountId: string, currentlyFollowing: boolean) => {
-      if (!client) return;
+      if (!client || !activeSessionKey) return;
+      const isCurrent = getAccountRequestGuard(activeSessionKey);
       try {
         const updated = currentlyFollowing
           ? await client.unfollowAccount(accountId)
           : await client.followAccount(accountId);
+        if (!isCurrent()) return;
         setRelationships((prev) => ({ ...prev, [accountId]: updated }));
         showToast(currentlyFollowing ? 'Entfolgt' : 'Du folgst diesem Account jetzt');
       } catch (err) {
+        if (!isCurrent()) return;
         showToast(err instanceof Error ? err.message : 'Aktion fehlgeschlagen');
       }
     },
-    [client, showToast],
+    [client, activeSessionKey, showToast, getAccountRequestGuard],
   );
 
   const handleToggleBlock = useCallback(
     async (accountId: string, currentlyBlocking: boolean) => {
-      if (!client) return;
+      if (!client || !activeSessionKey) return;
+      const isCurrent = getAccountRequestGuard(activeSessionKey);
       try {
         const updated = currentlyBlocking
           ? await client.unblockAccount(accountId)
           : await client.blockAccount(accountId);
+        if (!isCurrent()) return;
         setRelationships((prev) => ({ ...prev, [accountId]: updated }));
         if (!currentlyBlocking) {
           setHomeStatuses((prev) => removeAccountStatuses(prev, accountId));
@@ -944,17 +1080,20 @@ export function App() {
         }
         showToast(currentlyBlocking ? 'Blockierung aufgehoben' : 'Account blockiert');
       } catch (err) {
+        if (!isCurrent()) return;
         showToast(err instanceof Error ? err.message : 'Aktion fehlgeschlagen');
       }
     },
-    [client, showToast],
+    [client, activeSessionKey, showToast, getAccountRequestGuard],
   );
 
   const handleToggleNotify = useCallback(
     async (accountId: string, currentlyNotifying: boolean) => {
-      if (!client) return;
+      if (!client || !activeSessionKey) return;
+      const isCurrent = getAccountRequestGuard(activeSessionKey);
       try {
         const updated = await client.setAccountNotify(accountId, !currentlyNotifying);
+        if (!isCurrent()) return;
         setRelationships((prev) => ({ ...prev, [accountId]: updated }));
         showToast(
           !currentlyNotifying
@@ -962,17 +1101,20 @@ export function App() {
             : 'Mitteilungen für neue Beiträge deaktiviert',
         );
       } catch (err) {
+        if (!isCurrent()) return;
         showToast(err instanceof Error ? err.message : 'Einstellung fehlgeschlagen');
       }
     },
-    [client, showToast],
+    [client, activeSessionKey, showToast, getAccountRequestGuard],
   );
 
   const handleUpdateProfile = useCallback(
     async (payload: UpdateProfilePayload): Promise<Account> => {
       if (!client || !activeSessionKey) throw new Error('Nicht angemeldet');
       const targetKey = activeSessionKey;
+      const isCurrent = getAccountRequestGuard(targetKey);
       const updated = await client.updateCredentials(payload);
+      if (!isCurrent()) return updated;
       setSessionStore((prev) => {
         const next = updateSessionAccountInStore(prev, targetKey, updated);
         if (next !== prev) saveSessionStore(next);
@@ -998,14 +1140,16 @@ export function App() {
       showToast('Profil aktualisiert');
       return updated;
     },
-    [client, activeSessionKey, showToast, updateRouteStack],
+    [client, activeSessionKey, showToast, updateRouteStack, getAccountRequestGuard],
   );
 
   // Status actions (Create, Reply, Schedule, Like, Boost, Delete)
   const handleCreateStatus = useCallback(
     async (payload: CreateStatusPayload): Promise<CreateStatusResult> => {
-      if (!client) throw new Error('Nicht angemeldet');
+      if (!client || !activeSessionKey) throw new Error('Nicht angemeldet');
+      const isCurrent = getAccountRequestGuard(activeSessionKey);
       const created = await client.createStatus(payload);
+      if (!isCurrent()) return created;
       if (isScheduledStatus(created)) {
         setScheduledStatuses((prev) =>
           sortScheduledStatuses([created, ...prev.filter((item) => item.id !== created.id)]),
@@ -1027,7 +1171,7 @@ export function App() {
       }
       return created;
     },
-    [client, showToast],
+    [client, activeSessionKey, showToast, getAccountRequestGuard],
   );
 
   const openNewCompose = useCallback(() => {
@@ -1064,7 +1208,8 @@ export function App() {
       payload: CreateStatusPayload,
       meta: ComposerSubmitMeta,
     ) => {
-      if (!client) throw new Error('Nicht angemeldet');
+      if (!client || !activeSessionKey) throw new Error('Nicht angemeldet');
+      const isCurrent = getAccountRequestGuard(activeSessionKey);
       let updated: Status;
       try {
         updated = await client.editStatus(target.id, {
@@ -1076,6 +1221,7 @@ export function App() {
           language: target.language || undefined,
         });
       } catch (err) {
+        if (!isCurrent()) return;
         if (
           err instanceof MastodonApiError &&
           (err.status === 404 || err.status === 405 || err.status === 501)
@@ -1087,6 +1233,7 @@ export function App() {
         throw err;
       }
 
+      if (!isCurrent()) return;
       setHomeStatuses((prev) => patchStatusInList(prev, target.id, () => updated));
       setPendingHomeStatuses((prev) => patchStatusInList(prev, target.id, () => updated));
       setBookmarks((prev) => patchStatusInList(prev, target.id, () => updated));
@@ -1103,7 +1250,7 @@ export function App() {
       setLastEditedStatus(updated);
       showToast('Beitrag aktualisiert');
     },
-    [client, showToast, updateRouteStack],
+    [client, activeSessionKey, showToast, updateRouteStack, getAccountRequestGuard],
   );
 
   const handleEditScheduledStatus = useCallback(
@@ -1112,7 +1259,8 @@ export function App() {
       payload: CreateStatusPayload,
       meta: ComposerSubmitMeta,
     ) => {
-      if (!client) throw new Error('Nicht angemeldet');
+      if (!client || !activeSessionKey) throw new Error('Nicht angemeldet');
+      const isCurrent = getAccountRequestGuard(activeSessionKey);
 
       const contentChanged = hasScheduledContentChanges(original, {
         status: payload.status,
@@ -1129,6 +1277,7 @@ export function App() {
           return;
         }
         const updated = await client.updateScheduledStatus(original.id, payload.scheduled_at);
+        if (!isCurrent()) return;
         setScheduledStatuses((prev) =>
           sortScheduledStatuses(prev.map((item) => (item.id === original.id ? updated : item))),
         );
@@ -1170,6 +1319,7 @@ export function App() {
         void loadScheduledStatuses({ silentUnsupported: true });
       }
 
+      if (!isCurrent()) return;
       if (isScheduledStatus(created)) {
         setScheduledStatuses((prev) =>
           sortScheduledStatuses([
@@ -1186,57 +1336,76 @@ export function App() {
         showToast('Beitrag veröffentlicht');
       }
     },
-    [client, loadScheduledStatuses, showToast],
+    [client, activeSessionKey, loadScheduledStatuses, showToast, getAccountRequestGuard],
   );
 
   const handleUpdateScheduledStatus = useCallback(
     async (id: string, scheduledAt: string) => {
-      if (!client) throw new Error('Nicht angemeldet');
+      if (!client || !activeSessionKey) throw new Error('Nicht angemeldet');
+      const isCurrent = getAccountRequestGuard(activeSessionKey);
       const updated = await client.updateScheduledStatus(id, scheduledAt);
+      if (!isCurrent()) return;
       setScheduledStatuses((prev) =>
         sortScheduledStatuses(prev.map((item) => (item.id === id ? updated : item))),
       );
       showToast(`Neu geplant für ${formatScheduledDateTime(updated.scheduled_at)}`);
     },
-    [client, showToast],
+    [client, activeSessionKey, showToast, getAccountRequestGuard],
   );
 
   const handleCancelScheduledStatus = useCallback(
     async (id: string) => {
-      if (!client) return;
+      if (!client || !activeSessionKey) return;
+      const isCurrent = getAccountRequestGuard(activeSessionKey);
       try {
         await client.cancelScheduledStatus(id);
+        if (!isCurrent()) return;
         setScheduledStatuses((prev) => prev.filter((item) => item.id !== id));
         showToast('Geplanter Beitrag gelöscht');
       } catch (err) {
+        if (!isCurrent()) return;
         showToast(err instanceof Error ? err.message : 'Löschen fehlgeschlagen');
       }
     },
-    [client, showToast],
+    [client, activeSessionKey, showToast, getAccountRequestGuard],
   );
 
-  const loadBookmarks = useCallback(async () => {
-    if (!client) return;
-    setBookmarksLoading(true);
-    setBookmarksError(null);
-    try {
-      const page = await client.getBookmarks(undefined, 20);
-      setBookmarks(page.items);
-      setBookmarksNextMaxId(page.nextMaxId);
-    } catch (err) {
-      setBookmarksError(
-        err instanceof Error ? err.message : 'Lesezeichen konnten nicht geladen werden.',
-      );
-    } finally {
-      setBookmarksLoading(false);
-    }
-  }, [client]);
+  const loadBookmarks = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!client || !activeSessionKey) return;
+      const requestId = ++bookmarksRequestIdRef.current;
+      const isCurrentAccount = getAccountRequestGuard(activeSessionKey);
+      const requestSignal = signal ?? accountAbortRef.current?.signal;
+      const isCurrent = () => requestId === bookmarksRequestIdRef.current && isCurrentAccount();
+      if (!isCurrent() || requestSignal?.aborted) return;
+      setBookmarksLoading(true);
+      setBookmarksError(null);
+      try {
+        const page = await client.getBookmarks(undefined, 20, requestSignal);
+        if (!isCurrent()) return;
+        setBookmarks(page.items);
+        setBookmarksNextMaxId(page.nextMaxId);
+      } catch (err) {
+        if (!isCurrent() || isAbortError(err)) return;
+        setBookmarksError(
+          err instanceof Error ? err.message : 'Lesezeichen konnten nicht geladen werden.',
+        );
+      } finally {
+        if (isCurrent()) setBookmarksLoading(false);
+      }
+    },
+    [client, activeSessionKey, getAccountRequestGuard],
+  );
 
   const loadMoreBookmarks = useCallback(async () => {
-    if (!client || !bookmarksNextMaxId || bookmarksLoadingMore) return;
+    if (!client || !activeSessionKey || !bookmarksNextMaxId || bookmarksLoadingMore) return;
+    const isCurrent = getAccountRequestGuard(activeSessionKey);
+    const requestSignal = accountAbortRef.current?.signal;
+    if (!isCurrent() || requestSignal?.aborted) return;
     setBookmarksLoadingMore(true);
     try {
-      const page = await client.getBookmarks(bookmarksNextMaxId, 20);
+      const page = await client.getBookmarks(bookmarksNextMaxId, 20, requestSignal);
+      if (!isCurrent()) return;
       setBookmarks((prev) => {
         const seen = new Set(prev.map((s) => s.id));
         const fresh = page.items.filter((s) => !seen.has(s.id));
@@ -1244,15 +1413,17 @@ export function App() {
       });
       setBookmarksNextMaxId(page.nextMaxId);
     } catch (err) {
+      if (!isCurrent() || isAbortError(err)) return;
       showToast(err instanceof Error ? err.message : 'Fehler beim Nachladen');
     } finally {
-      setBookmarksLoadingMore(false);
+      if (isCurrent()) setBookmarksLoadingMore(false);
     }
-  }, [client, bookmarksNextMaxId, bookmarksLoadingMore, showToast]);
+  }, [client, activeSessionKey, bookmarksNextMaxId, bookmarksLoadingMore, showToast, getAccountRequestGuard]);
 
   const handleToggleLike = useCallback(
     async (target: Status) => {
-      if (!client) return;
+      if (!client || !activeSessionKey) return;
+      const isCurrent = getAccountRequestGuard(activeSessionKey);
       const wasLiked = Boolean(target.favourited);
       const applyPatch = (s: Status, liked: boolean, delta: number): Status => ({
         ...s,
@@ -1278,9 +1449,11 @@ export function App() {
         const updated = wasLiked
           ? await client.unfavouriteStatus(target.id)
           : await client.favouriteStatus(target.id);
+        if (!isCurrent()) return;
         setHomeStatuses((prev) => patchStatusInList(prev, target.id, () => updated));
         setBookmarks((prev) => patchStatusInList(prev, target.id, () => updated));
       } catch (err) {
+        if (!isCurrent()) return;
         // Revert on error
         setHomeStatuses((prev) =>
           patchStatusInList(prev, target.id, (s) => applyPatch(s, wasLiked, wasLiked ? 1 : -1)),
@@ -1291,12 +1464,13 @@ export function App() {
         showToast(err instanceof Error ? err.message : 'Like fehlgeschlagen');
       }
     },
-    [client, showToast],
+    [client, activeSessionKey, showToast, getAccountRequestGuard],
   );
 
   const handleToggleBoost = useCallback(
     async (target: Status) => {
-      if (!client) return;
+      if (!client || !activeSessionKey) return;
+      const isCurrent = getAccountRequestGuard(activeSessionKey);
       const wasBoosted = Boolean(target.reblogged);
       const applyPatch = (s: Status, boosted: boolean, delta: number): Status => ({
         ...s,
@@ -1327,9 +1501,11 @@ export function App() {
           ? await client.unreblogStatus(target.id)
           : await client.reblogStatus(target.id);
         const canonical = updated.reblog || updated;
+        if (!isCurrent()) return;
         setHomeStatuses((prev) => patchStatusInList(prev, target.id, () => canonical));
         setBookmarks((prev) => patchStatusInList(prev, target.id, () => canonical));
       } catch (err) {
+        if (!isCurrent()) return;
         setHomeStatuses((prev) =>
           patchStatusInList(prev, target.id, (s) =>
             applyPatch(s, wasBoosted, wasBoosted ? 1 : -1),
@@ -1343,12 +1519,13 @@ export function App() {
         showToast(err instanceof Error ? err.message : 'Boost fehlgeschlagen');
       }
     },
-    [client, showToast],
+    [client, activeSessionKey, showToast, getAccountRequestGuard],
   );
 
   const handleToggleBookmark = useCallback(
     async (target: Status) => {
-      if (!client) return;
+      if (!client || !activeSessionKey) return;
+      const isCurrent = getAccountRequestGuard(activeSessionKey);
       const wasBookmarked = Boolean(target.bookmarked);
       const applyPatch = (s: Status, bookmarked: boolean): Status => ({
         ...s,
@@ -1378,6 +1555,7 @@ export function App() {
         const updated = wasBookmarked
           ? await client.unbookmarkStatus(target.id)
           : await client.bookmarkStatus(target.id);
+        if (!isCurrent()) return;
         setHomeStatuses((prev) => patchStatusInList(prev, target.id, () => updated));
         setNotifications((prev) =>
           prev.map((n) =>
@@ -1391,6 +1569,7 @@ export function App() {
           showToast('Lesezeichen entfernt');
         }
       } catch (err) {
+        if (!isCurrent()) return;
         setHomeStatuses((prev) =>
           patchStatusInList(prev, target.id, (s) => applyPatch(s, wasBookmarked)),
         );
@@ -1409,22 +1588,25 @@ export function App() {
         showToast(err instanceof Error ? err.message : 'Lesezeichen fehlgeschlagen');
       }
     },
-    [client, showToast],
+    [client, activeSessionKey, showToast, getAccountRequestGuard],
   );
 
   const handleDeleteStatus = useCallback(
     async (target: Status) => {
-      if (!client) return;
+      if (!client || !activeSessionKey) return;
+      const isCurrent = getAccountRequestGuard(activeSessionKey);
       try {
         await client.deleteStatus(target.id);
+        if (!isCurrent()) return;
         setHomeStatuses((prev) => prev.filter((s) => s.id !== target.id));
         setBookmarks((prev) => prev.filter((s) => s.id !== target.id));
         showToast('Beitrag gelöscht');
       } catch (err) {
+        if (!isCurrent()) return;
         showToast(err instanceof Error ? err.message : 'Löschen fehlgeschlagen');
       }
     },
-    [client, showToast],
+    [client, activeSessionKey, showToast, getAccountRequestGuard],
   );
 
   const handleAuthenticated = useCallback(
@@ -1468,15 +1650,17 @@ export function App() {
   );
 
   const handleLogoutAccount = useCallback(
-    async (key: string) => {
+    (key: string) => {
       const target = sessionStore.sessions.find((s) => getSessionKey(s) === key);
       if (!target) return;
       const wasActive = key === activeSessionKey;
-      const nextStore = await revokeSession(target);
+      const nextStore = removeSessionFromStore(sessionStore, key);
+      saveSessionStore(nextStore);
       setSessionStore(nextStore);
       if (wasActive) {
         resetAccountViewState();
       }
+      void revokeSession(target);
       if (nextStore.sessions.length > 0) {
         const nextActive = getActiveSession(nextStore);
         showToast(
@@ -1486,7 +1670,7 @@ export function App() {
         );
       }
     },
-    [activeSessionKey, resetAccountViewState, sessionStore.sessions, showToast],
+    [activeSessionKey, resetAccountViewState, sessionStore, showToast],
   );
 
   const openAddAccountModal = useCallback(() => {

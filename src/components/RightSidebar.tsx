@@ -18,7 +18,7 @@ interface RightSidebarProps {
   currentUser: Account;
   instanceInfo: InstanceInfo | null;
   relationships: Record<string, Relationship>;
-  onEnsureRelationships: (ids: string[]) => Promise<void>;
+  onEnsureRelationships: (ids: string[], signal?: AbortSignal) => Promise<void>;
   onToggleFollow: (accountId: string, currentlyFollowing: boolean) => Promise<void>;
   onToggleBlock: (accountId: string, currentlyBlocking: boolean) => Promise<void>;
   onSelectAccount: (account: Account) => void;
@@ -75,15 +75,27 @@ export function RightSidebar({
     }
 
     let cancelled = false;
+    let controller: AbortController | null = null;
     const timer = window.setTimeout(async () => {
+      const requestController = new AbortController();
+      controller = requestController;
       setSearching(true);
       try {
-        const res = await client.search(trimmed, 'accounts', true);
+        const res = await client.search(
+          trimmed,
+          'accounts',
+          true,
+          20,
+          requestController.signal,
+        );
         if (cancelled) return;
         const top = res.accounts.slice(0, 5);
         setResults(top);
         if (top.length > 0) {
-          void onEnsureRelationships(top.map((a) => a.id));
+          void onEnsureRelationships(
+            top.map((a) => a.id),
+            requestController.signal,
+          );
         }
       } catch {
         if (!cancelled) setResults([]);
@@ -94,6 +106,7 @@ export function RightSidebar({
 
     return () => {
       cancelled = true;
+      controller?.abort();
       window.clearTimeout(timer);
     };
   }, [query, client, onEnsureRelationships]);

@@ -90,6 +90,7 @@ export async function resolveRemoteAccount(
   client: Pick<FediverseClient, 'search'>,
   account: Pick<Account, 'acct' | 'username' | 'url'>,
   sourceInstanceUrl?: string,
+  signal?: AbortSignal,
 ): Promise<Account | null> {
   const queries = buildAccountResolveQueries(account, sourceInstanceUrl);
   const targetUrl = normalizeHttpUrl(account.url)?.toLowerCase() ?? null;
@@ -98,7 +99,7 @@ export async function resolveRemoteAccount(
     .toLowerCase() ?? null;
 
   for (const query of queries) {
-    const results = await client.search(query, 'accounts', true, 5);
+    const results = await client.search(query, 'accounts', true, 5, signal);
     if (results.accounts.length === 0) continue;
 
     const exactUrlMatch = targetUrl
@@ -119,8 +120,6 @@ export async function resolveRemoteAccount(
         })
       : undefined;
     if (exactHandleMatch) return exactHandleMatch;
-
-    return results.accounts[0];
   }
 
   return null;
@@ -129,6 +128,7 @@ export async function resolveRemoteAccount(
 export async function resolveRemoteStatus(
   client: Pick<FediverseClient, 'search'>,
   status: Pick<Status, 'url' | 'uri' | 'reblog'>,
+  signal?: AbortSignal,
 ): Promise<Status | null> {
   const target = status.reblog || status;
   const queries = buildStatusResolveQueries(target);
@@ -139,7 +139,7 @@ export async function resolveRemoteStatus(
   );
 
   for (const query of queries) {
-    const results = await client.search(query, 'statuses', true, 5);
+    const results = await client.search(query, 'statuses', true, 5, signal);
     if (results.statuses.length === 0) continue;
 
     const exactMatch = results.statuses.find((candidate) => {
@@ -152,9 +152,6 @@ export async function resolveRemoteStatus(
       );
     });
     if (exactMatch) return exactMatch.reblog || exactMatch;
-
-    const first = results.statuses[0];
-    return first.reblog || first;
   }
 
   return null;

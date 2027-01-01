@@ -139,14 +139,14 @@ function insertCustomEmojis(root: Element, emojis?: CustomEmoji[]): void {
   }
 }
 
-export function sanitizeStatusHtml(html: string, emojis?: CustomEmoji[]): string {
+function sanitizeStatusDom(html: string): Element | null {
   // RETURN_DOM yields the <body> of an inert document; nothing here is live.
   const body = DOMPurify.sanitize(html, {
     ALLOWED_TAGS: STATUS_ALLOWED_TAGS,
     ALLOWED_ATTR: STATUS_ALLOWED_ATTR,
     RETURN_DOM: true,
   });
-  if (!body) return '';
+  if (!body) return null;
 
   for (const el of Array.from(body.querySelectorAll('[class]'))) {
     const allowed = filterAllowedClasses(el.getAttribute('class'));
@@ -163,8 +163,27 @@ export function sanitizeStatusHtml(html: string, emojis?: CustomEmoji[]): string
     anchor.setAttribute('rel', 'noopener noreferrer');
   }
 
+  return body;
+}
+
+export interface SanitizedStatusContent {
+  html: string;
+  text: string;
+}
+
+export function sanitizeStatusContent(
+  html: string,
+  emojis?: CustomEmoji[],
+): SanitizedStatusContent {
+  const body = sanitizeStatusDom(html);
+  if (!body) return { html: '', text: '' };
+  const text = body.textContent || '';
   insertCustomEmojis(body, emojis);
-  return body.innerHTML;
+  return { html: body.innerHTML, text };
+}
+
+export function sanitizeStatusHtml(html: string, emojis?: CustomEmoji[]): string {
+  return sanitizeStatusContent(html, emojis).html;
 }
 
 export function sanitizeDisplayNameHtml(name: string, emojis?: CustomEmoji[]): string {
@@ -176,7 +195,5 @@ export function sanitizeDisplayNameHtml(name: string, emojis?: CustomEmoji[]): s
 }
 
 export function stripHtml(html: string): string {
-  const div = document.createElement('div');
-  div.innerHTML = DOMPurify.sanitize(html);
-  return div.textContent || div.innerText || '';
+  return sanitizeStatusContent(html).text;
 }

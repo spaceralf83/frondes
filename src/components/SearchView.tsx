@@ -35,7 +35,7 @@ interface SearchViewProps {
   configuredInstances?: string[];
   relationships: Record<string, Relationship>;
   onBack?: () => void;
-  onEnsureRelationships: (ids: string[]) => Promise<void>;
+  onEnsureRelationships: (ids: string[], signal?: AbortSignal) => Promise<void>;
   onToggleFollow: (accountId: string, currentlyFollowing: boolean) => Promise<void>;
   onToggleBlock: (accountId: string, currentlyBlocking: boolean) => Promise<void>;
   onReply: (status: Status) => void;
@@ -173,10 +173,15 @@ export function SearchView({
           const [accountSearchResult, localTagStatuses, externalTagResult] =
             await Promise.all([
               client
-                .search(trimmed, 'accounts', true)
+                .search(trimmed, 'accounts', true, 20, requestController.signal)
                 .catch(() => ({ accounts: [], statuses: [], hashtags: [] })),
               client
-                .getTagTimeline(activeHashtag.name, undefined, 20)
+                .getTagTimeline(
+                  activeHashtag.name,
+                  undefined,
+                  20,
+                  requestController.signal,
+                )
                 .then((page) => page.items)
                 .catch(async () => {
                   try {
@@ -184,6 +189,8 @@ export function SearchView({
                       trimmed,
                       'statuses',
                       true,
+                      20,
+                      requestController.signal,
                     );
                     return fallbackSearch.statuses;
                   } catch {
@@ -208,12 +215,19 @@ export function SearchView({
           if (accountSearchResult.accounts.length > 0) {
             void onEnsureRelationships(
               accountSearchResult.accounts.map((account) => account.id),
+              requestController.signal,
             );
           }
           return;
         }
 
-        const res = await client.search(trimmed, undefined, true);
+        const res = await client.search(
+          trimmed,
+          undefined,
+          true,
+          20,
+          requestController.signal,
+        );
         if (cancelled) return;
 
         let nextStatuses = res.statuses;
@@ -226,7 +240,10 @@ export function SearchView({
               res.statuses.map((status) => (status.reblog || status).account.id),
             ),
           );
-          const statusRelationships = await client.getRelationships(accountIds);
+          const statusRelationships = await client.getRelationships(
+            accountIds,
+            requestController.signal,
+          );
           if (cancelled) return;
           nextStatuses = filterFollowedStatuses(res.statuses, statusRelationships);
 
@@ -256,7 +273,10 @@ export function SearchView({
         setExternalErrors(nextExternalErrors);
         setHasSearched(true);
         if (res.accounts.length > 0) {
-          void onEnsureRelationships(res.accounts.map((account) => account.id));
+          void onEnsureRelationships(
+            res.accounts.map((account) => account.id),
+            requestController.signal,
+          );
         }
       } catch (err) {
         if (cancelled) return;

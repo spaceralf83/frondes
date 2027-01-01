@@ -23,24 +23,27 @@ import type {
 export interface FediverseClient {
   readonly instanceUrl: string;
   readonly isDemo: boolean;
-  verifyCredentials(): Promise<Account>;
+  verifyCredentials(signal?: AbortSignal): Promise<Account>;
   updateCredentials(payload: UpdateProfilePayload): Promise<Account>;
-  getInstanceInfo(): Promise<InstanceInfo>;
+  getInstanceInfo(signal?: AbortSignal): Promise<InstanceInfo>;
   getHomeTimeline(
     maxId?: string,
     limit?: number,
     sinceId?: string,
+    signal?: AbortSignal,
   ): Promise<PageResult<Status>>;
   getTagTimeline(
     hashtag: string,
     maxId?: string,
     limit?: number,
+    signal?: AbortSignal,
   ): Promise<PageResult<Status>>;
   getNotifications(
     maxId?: string,
     types?: string[],
     limit?: number,
     sinceId?: string,
+    signal?: AbortSignal,
   ): Promise<PageResult<Notification>>;
   getPushSubscription(): Promise<WebPushSubscription | null>;
   subscribeToPush(subscription: WebPushSubscriptionInput): Promise<WebPushSubscription>;
@@ -50,14 +53,15 @@ export interface FediverseClient {
     type?: 'accounts' | 'statuses' | 'hashtags',
     resolve?: boolean,
     limit?: number,
+    signal?: AbortSignal,
   ): Promise<SearchResults>;
-  searchHashtags(query: string, limit?: number): Promise<StatusTag[]>;
-  searchAccounts(query: string, limit?: number): Promise<Account[]>;
+  searchHashtags(query: string, limit?: number, signal?: AbortSignal): Promise<StatusTag[]>;
+  searchAccounts(query: string, limit?: number, signal?: AbortSignal): Promise<Account[]>;
   getAccount(id: string): Promise<Account>;
   getAccountStatuses(id: string, maxId?: string, limit?: number): Promise<PageResult<Status>>;
   getAccountFollowing(id: string, maxId?: string, limit?: number): Promise<PageResult<Account>>;
   getAccountFollowers(id: string, maxId?: string, limit?: number): Promise<PageResult<Account>>;
-  getRelationships(ids: string[]): Promise<Relationship[]>;
+  getRelationships(ids: string[], signal?: AbortSignal): Promise<Relationship[]>;
   followAccount(id: string): Promise<Relationship>;
   unfollowAccount(id: string): Promise<Relationship>;
   blockAccount(id: string): Promise<Relationship>;
@@ -67,7 +71,11 @@ export interface FediverseClient {
   createStatus(payload: CreateStatusPayload): Promise<CreateStatusResult>;
   getStatusSource(id: string): Promise<StatusSource>;
   editStatus(id: string, payload: EditStatusPayload): Promise<Status>;
-  getScheduledStatuses(maxId?: string, limit?: number): Promise<PageResult<ScheduledStatus>>;
+  getScheduledStatuses(
+    maxId?: string,
+    limit?: number,
+    signal?: AbortSignal,
+  ): Promise<PageResult<ScheduledStatus>>;
   updateScheduledStatus(id: string, scheduledAt: string): Promise<ScheduledStatus>;
   cancelScheduledStatus(id: string): Promise<void>;
   favouriteStatus(id: string): Promise<Status>;
@@ -76,7 +84,7 @@ export interface FediverseClient {
   unreblogStatus(id: string): Promise<Status>;
   bookmarkStatus(id: string): Promise<Status>;
   unbookmarkStatus(id: string): Promise<Status>;
-  getBookmarks(maxId?: string, limit?: number): Promise<PageResult<Status>>;
+  getBookmarks(maxId?: string, limit?: number, signal?: AbortSignal): Promise<PageResult<Status>>;
   getStatus(id: string): Promise<Status>;
   getStatusContext(id: string): Promise<StatusContext>;
   deleteStatus(id: string): Promise<void>;
@@ -152,8 +160,10 @@ export class MastodonClient implements FediverseClient {
     return { data, response };
   }
 
-  async verifyCredentials(): Promise<Account> {
-    const { data } = await this.request<Account>('/api/v1/accounts/verify_credentials');
+  async verifyCredentials(signal?: AbortSignal): Promise<Account> {
+    const { data } = await this.request<Account>('/api/v1/accounts/verify_credentials', {
+      signal,
+    });
     return data;
   }
 
@@ -181,7 +191,7 @@ export class MastodonClient implements FediverseClient {
     return data;
   }
 
-  async getInstanceInfo(): Promise<InstanceInfo> {
+  async getInstanceInfo(signal?: AbortSignal): Promise<InstanceInfo> {
     const domain = new URL(this.instanceUrl).host;
     try {
       const { data } = await this.request<{
@@ -193,7 +203,7 @@ export class MastodonClient implements FediverseClient {
           statuses?: { max_characters?: number };
           vapid?: { public_key?: string };
         };
-      }>('/api/v2/instance');
+      }>('/api/v2/instance', { signal });
       return {
         domain: data.domain || domain,
         title: data.title || domain,
@@ -202,7 +212,8 @@ export class MastodonClient implements FediverseClient {
         maxCharacters: data.configuration?.statuses?.max_characters || 500,
         vapidPublicKey: data.configuration?.vapid?.public_key,
       };
-    } catch {
+    } catch (error) {
+      if (signal?.aborted) throw error;
       // Fallback for GoToSocial / older Mastodon versions exposing v1
       try {
         const { data } = await this.request<{
@@ -215,7 +226,7 @@ export class MastodonClient implements FediverseClient {
             statuses?: { max_characters?: number };
             vapid?: { public_key?: string };
           };
-        }>('/api/v1/instance');
+        }>('/api/v1/instance', { signal });
         return {
           domain: data.uri || domain,
           title: data.title || domain,
@@ -225,7 +236,8 @@ export class MastodonClient implements FediverseClient {
             data.configuration?.statuses?.max_characters || data.max_toot_chars || 500,
           vapidPublicKey: data.configuration?.vapid?.public_key,
         };
-      } catch {
+      } catch (error) {
+        if (signal?.aborted) throw error;
         return { domain, title: domain, maxCharacters: 500 };
       }
     }
@@ -235,12 +247,14 @@ export class MastodonClient implements FediverseClient {
     maxId?: string,
     limit = 20,
     sinceId?: string,
+    signal?: AbortSignal,
   ): Promise<PageResult<Status>> {
     const params = new URLSearchParams({ limit: String(limit) });
     if (maxId) params.set('max_id', maxId);
     if (sinceId) params.set('since_id', sinceId);
     const { data, response } = await this.request<Status[]>(
       `/api/v1/timelines/home?${params.toString()}`,
+      { signal },
     );
     return {
       items: data,
@@ -252,6 +266,7 @@ export class MastodonClient implements FediverseClient {
     hashtag: string,
     maxId?: string,
     limit = 20,
+    signal?: AbortSignal,
   ): Promise<PageResult<Status>> {
     const cleaned = hashtag.trim().replace(/^#+/, '');
     if (!cleaned) return { items: [], nextMaxId: null };
@@ -259,6 +274,7 @@ export class MastodonClient implements FediverseClient {
     if (maxId) params.set('max_id', maxId);
     const { data, response } = await this.request<Status[]>(
       `/api/v1/timelines/tag/${encodeURIComponent(cleaned)}?${params.toString()}`,
+      { signal },
     );
     return {
       items: data,
@@ -271,6 +287,7 @@ export class MastodonClient implements FediverseClient {
     types?: string[],
     limit = 25,
     sinceId?: string,
+    signal?: AbortSignal,
   ): Promise<PageResult<Notification>> {
     const params = new URLSearchParams({ limit: String(limit) });
     if (maxId) params.set('max_id', maxId);
@@ -282,6 +299,7 @@ export class MastodonClient implements FediverseClient {
     }
     const { data, response } = await this.request<Notification[]>(
       `/api/v1/notifications?${params.toString()}`,
+      { signal },
     );
     return {
       items: data,
@@ -338,6 +356,7 @@ export class MastodonClient implements FediverseClient {
     type?: 'accounts' | 'statuses' | 'hashtags',
     resolve = true,
     limit = 20,
+    signal?: AbortSignal,
   ): Promise<SearchResults> {
     const params = new URLSearchParams({
       q: query,
@@ -345,7 +364,9 @@ export class MastodonClient implements FediverseClient {
       limit: String(limit),
     });
     if (type) params.set('type', type);
-    const { data } = await this.request<SearchResults>(`/api/v2/search?${params.toString()}`);
+    const { data } = await this.request<SearchResults>(`/api/v2/search?${params.toString()}`, {
+      signal,
+    });
     return {
       accounts: data.accounts || [],
       statuses: data.statuses || [],
@@ -353,17 +374,25 @@ export class MastodonClient implements FediverseClient {
     };
   }
 
-  async searchHashtags(query: string, limit = 10): Promise<StatusTag[]> {
+  async searchHashtags(
+    query: string,
+    limit = 10,
+    signal?: AbortSignal,
+  ): Promise<StatusTag[]> {
     const cleaned = query.trim().replace(/^#/, '');
     if (!cleaned) return [];
-    const results = await this.search(cleaned, 'hashtags', false, limit);
+    const results = await this.search(cleaned, 'hashtags', false, limit, signal);
     return results.hashtags;
   }
 
-  async searchAccounts(query: string, limit = 10): Promise<Account[]> {
+  async searchAccounts(
+    query: string,
+    limit = 10,
+    signal?: AbortSignal,
+  ): Promise<Account[]> {
     const cleaned = query.trim().replace(/^@/, '');
     if (!cleaned) return [];
-    const results = await this.search(cleaned, 'accounts', false, limit);
+    const results = await this.search(cleaned, 'accounts', false, limit, signal);
     return results.accounts;
   }
 
@@ -420,7 +449,7 @@ export class MastodonClient implements FediverseClient {
     };
   }
 
-  async getRelationships(ids: string[]): Promise<Relationship[]> {
+  async getRelationships(ids: string[], signal?: AbortSignal): Promise<Relationship[]> {
     if (ids.length === 0) return [];
     const params = new URLSearchParams();
     for (const id of ids) {
@@ -428,6 +457,7 @@ export class MastodonClient implements FediverseClient {
     }
     const { data } = await this.request<Relationship[]>(
       `/api/v1/accounts/relationships?${params.toString()}`,
+      { signal },
     );
     return data;
   }
@@ -573,11 +603,13 @@ export class MastodonClient implements FediverseClient {
   async getScheduledStatuses(
     maxId?: string,
     limit = 20,
+    signal?: AbortSignal,
   ): Promise<PageResult<ScheduledStatus>> {
     const params = new URLSearchParams({ limit: String(limit) });
     if (maxId) params.set('max_id', maxId);
     const { data, response } = await this.request<ScheduledStatus[]>(
       `/api/v1/scheduled_statuses?${params.toString()}`,
+      { signal },
     );
     return {
       items: data,
@@ -651,11 +683,16 @@ export class MastodonClient implements FediverseClient {
     return data;
   }
 
-  async getBookmarks(maxId?: string, limit = 20): Promise<PageResult<Status>> {
+  async getBookmarks(
+    maxId?: string,
+    limit = 20,
+    signal?: AbortSignal,
+  ): Promise<PageResult<Status>> {
     const params = new URLSearchParams({ limit: String(limit) });
     if (maxId) params.set('max_id', maxId);
     const { data, response } = await this.request<Status[]>(
       `/api/v1/bookmarks?${params.toString()}`,
+      { signal },
     );
     return {
       items: data,
