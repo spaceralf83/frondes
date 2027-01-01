@@ -2260,7 +2260,7 @@ export function App() {
           onClick={() => navigateRoot({ view: 'profile', account: currentUser })}
           aria-label="Profil"
         >
-          <User size={24} />
+          <img src={currentUser.avatar} alt="" className="mobile-nav-avatar" />
         </button>
         <button
           type="button"
