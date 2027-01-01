@@ -42,6 +42,9 @@ jobs:
       - name: Typecheck & Build
         run: npm run build
 
+      - name: License documentation
+        run: npm run license:check
+
       - name: Upload build output
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@v7

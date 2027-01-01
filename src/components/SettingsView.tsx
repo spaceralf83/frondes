@@ -377,8 +377,7 @@ export function SettingsView({
             <div className="settings-row-copy">
               <strong>Drittkomponenten &amp; Lizenzen</strong>
               <span>
-                Übersicht aller enthaltenen Open-Source-Bibliotheken, Schriftarten und
-                Lizenztexte.
+                Übersicht der Drittkomponenten, SBOM, Schriftarten und Lizenztexte.
               </span>
             </div>
             <ExternalLink size={16} className="settings-link-icon" aria-hidden="true" />

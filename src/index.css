@@ -2933,6 +2933,12 @@ select {
   color: var(--text-primary);
 }
 
+.login-legal-disclaimer {
+  flex-basis: 100%;
+  line-height: 1.5;
+  text-align: center;
+}
+
 .instance-chips {
   display: flex;
   flex-wrap: wrap;

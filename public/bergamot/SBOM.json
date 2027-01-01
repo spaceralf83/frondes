@@ -1,0 +1,390 @@
+{
+  "schemaVersion": 1,
+  "artifact": {
+    "name": "@browsermt/bergamot-translator",
+    "version": "0.4.9",
+    "wasmVersion": "v0.4.5+4917c11",
+    "source": "https://github.com/browsermt/bergamot-translator/tree/4917c1124e394acd8deb78100b7c81a69999ffe8",
+    "package": "https://www.npmjs.com/package/@browsermt/bergamot-translator/v/0.4.9",
+    "files": {
+      "translator.js": "b46f0ccf834392caf097cf4eed968d72e3ec8a855faaabe1b57bcc5f661994a5",
+      "registry.json": "759eeae31ddcf4e1a2ee404e7fd4ebae6e30bef89b3ce99c9e3276026b8a09c4",
+      "worker/translator-worker.js": "90257af9ee0758983501bdce77ca7ec168cd7360d4689298c20a81b0251d6b62",
+      "worker/bergamot-translator-worker.js": "748b2418418a2ffc6e70721aeb10098d8e6fb589ea156b91f4ae8bc3490d8f7a",
+      "worker/bergamot-translator-worker.wasm": "95a2b58dd6773bf1b3f345d71f9149928b9f75f4ec9c9064c0b3e42c298671b2"
+    }
+  },
+  "audit": {
+    "basis": "Exact recursive source pins, WASM build files, binary source paths and Itanium/C symbols",
+    "eigenIncludes": ["Eigen/Core", "Eigen/Dense"],
+    "eigenModules": ["Core", "LU", "Cholesky", "QR", "SVD", "Geometry", "Eigenvalues", "misc", "plugins"],
+    "runtime": {
+      "emscripten": "3.1.8",
+      "malloc": "dlmalloc",
+      "libunwind": "not linked; EXCEPTION_HANDLING is not enabled and no _Unwind marker exists",
+      "sanitizers": "not enabled"
+    }
+  },
+  "components": [
+    {
+      "name": "Bergamot Translator",
+      "version": "0.4.9 / v0.4.5+4917c11",
+      "license": "MPL-2.0",
+      "source": "https://github.com/browsermt/bergamot-translator/tree/4917c1124e394acd8deb78100b7c81a69999ffe8",
+      "notices": [
+        {"file": "../licenses/bergamot/Bergamot-MPL-2.0.txt", "contains": ["Mozilla Public License Version 2.0"]}
+      ],
+      "binaryMarkers": ["/src/src/translator/"]
+    },
+    {
+      "name": "Marian",
+      "version": "v1.9.56",
+      "license": "MIT",
+      "source": "https://github.com/marian-nmt/marian-dev/tree/e88c1aa5d5c5622cb52c7df09fbb7c3d7f4b5b5a",
+      "notices": [
+        {"file": "../licenses/bergamot/Marian-LICENSE.txt", "contains": ["Copyright (c) 2016 Marcin Junczys-Dowmunt"]}
+      ],
+      "binaryMarkers": ["/src/3rd_party/marian-dev/src/"]
+    },
+    {
+      "name": "ssplit-cpp",
+      "version": "49fde6df7ee9199aedb9571be800448192e3515c",
+      "license": "Apache-2.0",
+      "source": "https://github.com/browsermt/ssplit-cpp/tree/49fde6df7ee9199aedb9571be800448192e3515c",
+      "notices": [
+        {"file": "../licenses/bergamot/ssplit-LICENSE.txt", "contains": ["Copyright 2019 University of Edinburgh", "nonbreaking_prefixes"]}
+      ],
+      "binaryMarkers": ["ug::ssplit"]
+    },
+    {
+      "name": "PCRE2",
+      "version": "10.39",
+      "license": "BSD-3-Clause WITH PCRE2-exception",
+      "source": "https://github.com/PhilipHazel/pcre2/tree/pcre2-10.39",
+      "notices": [
+        {"file": "../licenses/bergamot/PCRE2-10.39-LICENCE.txt", "contains": ["PCRE2 LICENCE", "1997-2021 University of Cambridge", "2010-2021 Zoltan Herczeg", "2009-2021 Zoltan Herczeg"]}
+      ],
+      "evidence": ["ssplit-cpp 49fde6d cmake/FindPCRE2.cmake sets PCRE2_VERSION to 10.39"],
+      "binaryMarkers": ["pcre2_study"]
+    },
+    {
+      "name": "SentencePiece",
+      "version": "0.1.94",
+      "license": "Apache-2.0",
+      "source": "https://github.com/browsermt/sentencepiece/tree/3ffdc0065a03cadd9d0e5e123aaf9b6ea7ffb05d",
+      "notices": [
+        {"file": "../licenses/bergamot/SentencePiece-LICENSE.txt", "contains": ["Apache License"]},
+        {"file": "../licenses/bergamot/SentencePiece-NOTICE.txt", "contains": ["Copyright 2016 Google Inc."]}
+      ],
+      "binaryMarkers": ["N13sentencepiece"]
+    },
+    {
+      "name": "Protocol Buffers (protobuf-lite)",
+      "version": "bundled in SentencePiece 0.1.94",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/browsermt/sentencepiece/tree/3ffdc0065a03cadd9d0e5e123aaf9b6ea7ffb05d/third_party/protobuf-lite",
+      "notices": [
+        {"file": "../licenses/bergamot/protobuf-lite-LICENSE.txt", "contains": ["Copyright 2008 Google Inc."]}
+      ],
+      "binaryMarkers": ["N6google8protobuf"]
+    },
+    {
+      "name": "darts_clone",
+      "version": "bundled in SentencePiece 0.1.94",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/browsermt/sentencepiece/tree/3ffdc0065a03cadd9d0e5e123aaf9b6ea7ffb05d/third_party/darts_clone",
+      "notices": [
+        {"file": "../licenses/bergamot/darts_clone-LICENSE.txt", "contains": ["Copyright (c) 2008-2011, Susumu Yata"]}
+      ],
+      "binaryMarkers": ["N5Darts"]
+    },
+    {
+      "name": "esaxx",
+      "version": "bundled in SentencePiece 0.1.94",
+      "license": "MIT",
+      "source": "https://github.com/browsermt/sentencepiece/tree/3ffdc0065a03cadd9d0e5e123aaf9b6ea7ffb05d/third_party/esaxx",
+      "notices": [
+        {"file": "../licenses/bergamot/esaxx-LICENSE.txt", "contains": ["Copyright (c) 2010 Daisuke Okanohara"]}
+      ]
+    },
+    {
+      "name": "Abseil",
+      "version": "bundled in SentencePiece 0.1.94",
+      "license": "Apache-2.0",
+      "source": "https://github.com/browsermt/sentencepiece/tree/3ffdc0065a03cadd9d0e5e123aaf9b6ea7ffb05d/third_party/absl",
+      "notices": [
+        {"file": "../licenses/bergamot/Abseil-LICENSE.txt", "contains": ["Apache License"]},
+        {"file": "../licenses/bergamot/Abseil-NOTICE.txt", "contains": ["Copyright 2017 The Abseil Authors."]}
+      ],
+      "binaryMarkers": ["N4absl", "absl::SimpleAtoi"]
+    },
+    {
+      "name": "intgemm",
+      "version": "be3053515a8a04d19c6959a370eaf8b5a6eab686",
+      "license": "MIT",
+      "source": "https://github.com/kpu/intgemm/tree/be3053515a8a04d19c6959a370eaf8b5a6eab686",
+      "notices": [
+        {"file": "../licenses/bergamot/intgemm-LICENSE.txt", "contains": ["Copyright (c) 2017--2019 University of Edinburgh"]}
+      ],
+      "binaryMarkers": ["N7intgemm"]
+    },
+    {
+      "name": "ONNX.js",
+      "version": "0.1.8",
+      "license": "MIT",
+      "source": "https://github.com/abhi-agg/onnxjs/tree/dfefde914fcc79b4c0f9eafcfc97e4b606af700e",
+      "notices": [
+        {"file": "../licenses/bergamot/ONNXjs-LICENSE.txt", "contains": ["Copyright (c) Microsoft Corporation"]}
+      ],
+      "evidence": ["Marian links onnx-sgemm from onnxjs/src/wasm-ops when USE_WASM_COMPATIBLE_BLAS is enabled"]
+    },
+    {
+      "name": "Eigen",
+      "version": "3.3.7",
+      "license": "MPL-2.0; portions under BSD and MINPACK terms",
+      "source": "https://github.com/abhi-agg/eigen-git-mirror/tree/fff37f4ca0397af9ed7e04f3bd6b893a1ea2b08e",
+      "notices": [
+        {"file": "../licenses/bergamot/Eigen-COPYING.MPL2.txt", "contains": ["Mozilla Public License Version 2.0"]},
+        {"file": "../licenses/bergamot/Eigen-COPYING.BSD.txt", "contains": ["Redistribution and use"]},
+        {"file": "../licenses/bergamot/Eigen-COPYING.MINPACK.txt", "contains": ["Minpack Copyright Notice"]},
+        {"file": "../licenses/bergamot/Eigen-COPYING.README.txt", "contains": ["Eigen is primarily MPL2 licensed"]},
+        {"file": "../licenses/bergamot/Eigen-COPYRIGHT.txt", "contains": ["Eigen 3.3.7 copyright notices", "Gael Guennebaud", "Benoit Jacob"]}
+      ],
+      "evidence": ["onnxjs/src/wasm-ops/gemm.cpp and conv.cpp include Eigen/Core and Eigen/Dense", "The two LGPL-marked Eigen files are outside the Core/Dense include scope"],
+      "binaryMarkers": ["/onnxjs/deps/eigen/Eigen/src/Core/"]
+    },
+    {
+      "name": "CLI11",
+      "version": "1.6.1",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/marian-nmt/marian-dev/tree/e88c1aa5d5c5622cb52c7df09fbb7c3d7f4b5b5a/src/3rd_party/CLI",
+      "notices": [
+        {"file": "../licenses/bergamot/CLI11-1.6.1-LICENSE.txt", "contains": ["CLI11 1.6 Copyright (c) 2017-2018 University of Cincinnati"]}
+      ],
+      "binaryMarkers": ["N3CLI"]
+    },
+    {
+      "name": "cnpy",
+      "version": "bundled in Marian v1.9.56",
+      "license": "MIT",
+      "source": "https://github.com/marian-nmt/marian-dev/tree/e88c1aa5d5c5622cb52c7df09fbb7c3d7f4b5b5a/src/3rd_party/cnpy",
+      "notices": [
+        {"file": "../licenses/bergamot/cnpy-LICENSE.txt", "contains": ["Copyright (c) Carl Rogers, 2011"]}
+      ],
+      "binaryMarkers": ["/cnpy/cnpy.cpp", "N4cnpy"]
+    },
+    {
+      "name": "phf",
+      "version": "bundled in Marian v1.9.56",
+      "license": "MIT",
+      "source": "https://github.com/marian-nmt/marian-dev/tree/e88c1aa5d5c5622cb52c7df09fbb7c3d7f4b5b5a/src/3rd_party/phf",
+      "notices": [
+        {"file": "../licenses/bergamot/phf-LICENSE.txt", "contains": ["Copyright (c) 2014-2015  William Ahern"]}
+      ],
+      "binaryMarkers": ["/phf/phf.cc", "phf_keycmp"]
+    },
+    {
+      "name": "pathie-cpp",
+      "version": "bundled in Marian v1.9.56",
+      "license": "BSD-2-Clause",
+      "source": "https://github.com/marian-nmt/marian-dev/tree/e88c1aa5d5c5622cb52c7df09fbb7c3d7f4b5b5a/src/3rd_party/pathie-cpp",
+      "notices": [
+        {"file": "../licenses/bergamot/pathie-cpp-LICENSE.txt", "contains": ["Copyright © 2015, 2017 Marvin Gülker"]}
+      ],
+      "binaryMarkers": ["N6Pathie"]
+    },
+    {
+      "name": "fmt",
+      "version": "bundled in Marian's spdlog",
+      "license": "BSD-2-Clause",
+      "source": "https://github.com/marian-nmt/marian-dev/blob/e88c1aa5d5c5622cb52c7df09fbb7c3d7f4b5b5a/src/3rd_party/spdlog/details/format.h",
+      "notices": [
+        {"file": "../licenses/bergamot/fmt-LICENSE.txt", "contains": ["Copyright (c) 2012 - 2015, Victor Zverovich"]}
+      ],
+      "binaryMarkers": ["N3fmt"]
+    },
+    {
+      "name": "spdlog",
+      "version": "bundled in Marian v1.9.56",
+      "license": "MIT",
+      "source": "https://github.com/marian-nmt/marian-dev/tree/e88c1aa5d5c5622cb52c7df09fbb7c3d7f4b5b5a/src/3rd_party/spdlog",
+      "notices": [
+        {"file": "../licenses/bergamot/spdlog-LICENSE.txt", "contains": ["Copyright (c) 2016 Gabi Melman."]}
+      ],
+      "binaryMarkers": ["N6spdlog"]
+    },
+    {
+      "name": "yaml-cpp",
+      "version": "bundled in Marian v1.9.56",
+      "license": "MIT",
+      "source": "https://github.com/marian-nmt/marian-dev/tree/e88c1aa5d5c5622cb52c7df09fbb7c3d7f4b5b5a/src/3rd_party/yaml-cpp",
+      "notices": [
+        {"file": "../licenses/bergamot/yaml-cpp-LICENSE.txt", "contains": ["Copyright (c) 2008-2015 Jesse Beder."]}
+      ],
+      "binaryMarkers": ["N4YAML"]
+    },
+    {
+      "name": "sse_mathfun",
+      "version": "bundled in Marian v1.9.56",
+      "license": "zlib",
+      "source": "https://github.com/marian-nmt/marian-dev/blob/e88c1aa5d5c5622cb52c7df09fbb7c3d7f4b5b5a/src/3rd_party/sse_mathfun.h",
+      "notices": [
+        {"file": "../licenses/bergamot/sse_mathfun-LICENSE.txt", "contains": ["Copyright (C) 2007  Julien Pommier", "this is the zlib license"]}
+      ],
+      "evidence": ["marian/src/functional/operators.h includes sse_mathfun.h and the WASM build defines USE_SSE2"]
+    },
+    {
+      "name": "half_float",
+      "version": "bundled in Marian v1.9.56",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/marian-nmt/marian-dev/blob/e88c1aa5d5c5622cb52c7df09fbb7c3d7f4b5b5a/src/3rd_party/half_float/umHalf.h",
+      "notices": [
+        {"file": "../licenses/bergamot/half_float-LICENSE.txt", "contains": ["Chris \"Krishty\" Maiwald", "Alexander \"Aramis\" Gessler"]}
+      ],
+      "binaryMarkers": ["HalfFloat"]
+    },
+    {
+      "name": "mio",
+      "version": "bundled in Marian v1.9.56",
+      "license": "MIT",
+      "source": "https://github.com/marian-nmt/marian-dev/tree/e88c1aa5d5c5622cb52c7df09fbb7c3d7f4b5b5a/src/3rd_party/mio",
+      "notices": [
+        {"file": "../licenses/bergamot/mio-LICENSE.txt", "contains": ["Copyright (c) 2018 https://github.com/mandreyel/"]}
+      ],
+      "binaryMarkers": ["_mmap_js", "Memory mapping model at"]
+    },
+    {
+      "name": "any_type",
+      "version": "bundled in Marian v1.9.56",
+      "license": "NOASSERTION",
+      "source": "https://github.com/marian-nmt/marian-dev/blob/e88c1aa5d5c5622cb52c7df09fbb7c3d7f4b5b5a/src/3rd_party/any_type.h",
+      "notices": [
+        {"file": "../licenses/bergamot/Marian-LICENSE.txt", "contains": ["MIT License"]},
+        {"file": "../licenses/bergamot/any_type-PROVENANCE.txt", "contains": ["upstream review required", "codereview.stackexchange.com/questions/48344", "No separate license grant"]}
+      ],
+      "binaryMarkers": ["N8any_type"],
+      "reviewRequired": true,
+      "reviewNote": "The header references Stack Exchange material; no separate license grant is present in the pinned source and automated access to that material was unavailable."
+    },
+    {
+      "name": "Emscripten",
+      "version": "3.1.8",
+      "license": "MIT OR NCSA",
+      "source": "https://github.com/emscripten-core/emscripten/tree/3.1.8",
+      "notices": [
+        {"file": "../licenses/bergamot/Emscripten-3.1.8-LICENSE.txt", "contains": ["Copyright (c) 2010-2014 Emscripten authors", "University of Illinois/NCSA"]},
+        {"file": "../licenses/bergamot/Emscripten-AUTHORS.txt", "contains": ["Emscripten"]}
+      ],
+      "binaryMarkers": ["N10emscripten"]
+    },
+    {
+      "name": "musl",
+      "version": "1.2.2 with Emscripten patches",
+      "license": "MIT and component-specific notices in COPYRIGHT",
+      "source": "https://github.com/emscripten-core/emscripten/tree/3.1.8/system/lib/libc/musl",
+      "notices": [
+        {"file": "../licenses/bergamot/musl-1.2.2-COPYRIGHT.txt", "contains": ["Copyright © 2005-2020 Rich Felker, et al."]},
+        {"file": "../licenses/bergamot/musl-VERSION.txt", "contains": ["1.2.2"]},
+        {"file": "../licenses/bergamot/musl-README.txt", "contains": ["musl v1.2.2"]}
+      ],
+      "evidence": ["Emscripten links libc unless -nolibc is used; the Bergamot build does not use -nolibc"]
+    },
+    {
+      "name": "libc++",
+      "version": "13.0.0 with Emscripten patches",
+      "license": "Apache-2.0 WITH LLVM-exception; legacy NCSA/MIT dual license",
+      "source": "https://github.com/emscripten-core/emscripten/tree/3.1.8/system/lib/libcxx",
+      "upstreamSource": "https://github.com/emscripten-core/llvm-project/tree/d7b669b3a30345cfcdb2fde2af6f48aa4b94845d",
+      "notices": [
+        {"file": "../licenses/bergamot/libcxx-13-LICENSE.txt", "contains": ["Apache License v2.0 with LLVM Exceptions", "Copyright (c) 2009-2019 by the contributors listed in CREDITS.TXT"]},
+        {"file": "../licenses/bergamot/libcxx-CREDITS.txt", "contains": ["LLVM"]},
+        {"file": "../licenses/bergamot/libcxx-13-README.txt", "contains": ["d7b669b3a30345cfcdb2fde2af6f48aa4b94845d"]}
+      ],
+      "binaryMarkers": ["NSt3__2"]
+    },
+    {
+      "name": "libc++abi",
+      "version": "13.0.0 with Emscripten patches",
+      "license": "Apache-2.0 WITH LLVM-exception; legacy NCSA/MIT dual license",
+      "source": "https://github.com/emscripten-core/emscripten/tree/3.1.8/system/lib/libcxxabi",
+      "upstreamSource": "https://github.com/emscripten-core/llvm-project/tree/d7b669b3a30345cfcdb2fde2af6f48aa4b94845d",
+      "notices": [
+        {"file": "../licenses/bergamot/libcxxabi-13-LICENSE.txt", "contains": ["Apache License v2.0 with LLVM Exceptions", "Copyright (c) 2009-2019 by the contributors listed in CREDITS.TXT"]},
+        {"file": "../licenses/bergamot/libcxxabi-CREDITS.txt", "contains": ["LLVM"]},
+        {"file": "../licenses/bergamot/libcxxabi-13-README.txt", "contains": ["d7b669b3a30345cfcdb2fde2af6f48aa4b94845d"]}
+      ],
+      "binaryMarkers": ["N10__cxxabiv1"]
+    },
+    {
+      "name": "compiler-rt",
+      "version": "13.0.0 with Emscripten patches",
+      "license": "Apache-2.0 WITH LLVM-exception; legacy NCSA/MIT dual license",
+      "source": "https://github.com/emscripten-core/emscripten/tree/3.1.8/system/lib/compiler-rt",
+      "upstreamSource": "https://github.com/emscripten-core/llvm-project/tree/d7b669b3a30345cfcdb2fde2af6f48aa4b94845d",
+      "notices": [
+        {"file": "../licenses/bergamot/compiler-rt-13-LICENSE.txt", "contains": ["Apache License v2.0 with LLVM Exceptions", "Copyright (c) 2009-2019 by the contributors listed in CREDITS.TXT"]},
+        {"file": "../licenses/bergamot/compiler-rt-CREDITS.txt", "contains": ["LLVM"]},
+        {"file": "../licenses/bergamot/compiler-rt-13-README.txt", "contains": ["d7b669b3a30345cfcdb2fde2af6f48aa4b94845d"]}
+      ],
+      "evidence": ["Emscripten adds libcompiler_rt for normal links; the Bergamot build does not use -nodefaultlibs"]
+    },
+    {
+      "name": "dlmalloc",
+      "version": "2.8.6",
+      "license": "CC0-1.0",
+      "source": "https://github.com/emscripten-core/emscripten/blob/3.1.8/system/lib/dlmalloc.c",
+      "notices": [
+        {"file": "../licenses/bergamot/dlmalloc-NOTICE.txt", "contains": ["dlmalloc 2.8.6", "Doug Lea", "MALLOC"]},
+        {"file": "../licenses/bergamot/dlmalloc-CC0-1.0.txt", "contains": ["CC0 1.0 Universal"]}
+      ],
+      "evidence": ["Emscripten 3.1.8 src/settings.js sets MALLOC to dlmalloc and the Bergamot build does not override it"]
+    },
+    {
+      "name": "Node.js",
+      "version": "source portions in Emscripten 3.1.8",
+      "license": "MIT",
+      "source": "https://github.com/emscripten-core/emscripten/blob/3.1.8/LICENSE",
+      "notices": [
+        {"file": "../licenses/bergamot/Emscripten-3.1.8-LICENSE.txt", "contains": ["Copyright Joyent, Inc. and other Node contributors"]}
+      ],
+      "evidence": ["Emscripten LICENSE identifies Node.js portions in src/library_path.js"]
+    }
+  ],
+  "exclusions": [
+    {
+      "name": "ssplit-cpp nonbreaking_prefixes",
+      "reason": "LGPL-2.1 data files are not compiled into the WASM binary",
+      "binaryAbsentMarkers": ["nonbreaking_prefixes"]
+    },
+    {
+      "name": "Eigen IterativeLinearSolvers/IncompleteLUT.h",
+      "reason": "LGPL-marked file is outside the Eigen/Core and Eigen/Dense include scope",
+      "binaryAbsentMarkers": ["IterativeLinearSolvers/IncompleteLUT.h"]
+    },
+    {
+      "name": "Eigen SparseCholesky/SimplicialCholesky_impl.h",
+      "reason": "LGPL-marked file is outside the Eigen/Core and Eigen/Dense include scope",
+      "binaryAbsentMarkers": ["SparseCholesky/SimplicialCholesky_impl.h"]
+    },
+    {
+      "name": "zstr and Marian bundled zlib",
+      "reason": "WASM_COMPATIBLE_SOURCE excludes zstr and the Marian zlib target; cnpy also excludes its zlib include",
+      "binaryAbsentMarkers": ["zstr", "zlib"]
+    },
+    {
+      "name": "reduce_all",
+      "reason": "NVIDIA reduce_all is used only by GPU code, not this WASM build",
+      "binaryAbsentMarkers": ["reduce_all"]
+    },
+    {
+      "name": "Marian ThreadPool",
+      "reason": "The Marian ThreadPool is conditional on USE_PTHREADS; this build has no pthread flag and no global ThreadPool symbols",
+      "binaryAbsentPatterns": ["N[0-9]+ThreadPool"]
+    },
+    {
+      "name": "libunwind and sanitizer runtimes",
+      "reason": "EXCEPTION_HANDLING and sanitizers are not enabled",
+      "binaryAbsentMarkers": ["_Unwind", "__asan", "__ubsan"]
+    }
+  ]
+}

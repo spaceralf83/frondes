@@ -1,0 +1,7 @@
+SentencePiece 0.1.94 copyright and source notice
+
+Copyright 2016 Google Inc.
+
+Source commit: https://github.com/browsermt/sentencepiece/tree/3ffdc0065a03cadd9d0e5e123aaf9b6ea7ffb05d
+Example source header: https://github.com/browsermt/sentencepiece/blob/3ffdc0065a03cadd9d0e5e123aaf9b6ea7ffb05d/src/sentencepiece_processor.cc
+License: Apache License 2.0; see SentencePiece-LICENSE.txt in this directory.

@@ -9,6 +9,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "license:check": "node scripts/check-licenses.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

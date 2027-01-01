@@ -2,6 +2,8 @@
 
 Ein Mastodon- / GoToSocial-Client in React + TypeScript, der sich an die Optik von X anlehnt — *„des is halt nit X“*, wie die Hessen sagen.
 
+nit-x ist ein unabhängiges Projekt. Es besteht keine offizielle Verbindung zu X Corp., dem Mastodon-Projekt oder dem GoToSocial-Projekt; auch Sponsoring oder Unterstützung durch diese Projekte findet nicht statt. Die genannten Marken gehören ihren jeweiligen Inhabern.
+
 ## MVP-Features
 
 - **OAuth2-Authentifizierung (PKCE / S256)** für **GoToSocial** und **Mastodon**:
@@ -196,8 +198,11 @@ Die Notice deckt aktuell folgende ausgelieferte Komponenten ab:
 - Inter Variable (`@fontsource-variable/inter`, SIL OFL 1.1), lokal im Produktions-Build gebündelt (keine externen Google-Fonts-Abfragen),
 - das Vite-Modulepreload-Polyfill (MIT),
 - vite-plugin-pwa und die verwendeten Workbox-Module (MIT) sowie der von `workbox-build` in `sw.js` eingebettete AMD-Loader aus `@trickfilm400/rollup-plugin-off-main-thread` (Apache-2.0),
-- Bergamot Translator 0.4.9 / WASM `v0.4.5+4917c11` (MPL-2.0), die statisch in der WASM-Binärdatei enthaltenen Drittbibliotheken (Marian, `ssplit-cpp`, PCRE2, SentencePiece, `protobuf-lite`, `darts_clone`, `esaxx`, `intgemm`, `yaml-cpp`, `spdlog`, Emscripten; gesammelt in [`Bergamot-WASM-Third-Party-LICENSES.txt`](public/licenses/Bergamot-WASM-Third-Party-LICENSES.txt)) sowie die bei Bedarf geladenen Bergamot-Modelle (CC BY-SA 4.0).
+- Bergamot Translator 0.4.9 / WASM `v0.4.5+4917c11` (MPL-2.0) sowie 30 statisch gelinkte WASM-/Runtime-Komponenten gemäß [`SBOM.json`](public/bergamot/SBOM.json). Der [`Bergamot-Lizenzindex`](public/licenses/Bergamot-WASM-Third-Party-LICENSES.txt) verweist auf die originalen Texte unter [`public/licenses/bergamot/`](public/licenses/bergamot/); die bei Bedarf geladenen Bergamot-Modelle stehen unter CC BY-SA 4.0.
 
-Bei Aktualisierungen von Abhängigkeiten müssen die Versionen in den Notices und die beigelegten Lizenztexte anhand von `package-lock.json` und den installierten Paketen überprüft werden; bei Bergamot zusätzlich anhand von `public/bergamot/NOTICE.txt`. Reine Build-Abhängigkeiten sind gesondert in der Notice erwähnt; bei ihrer separaten Weitergabe gelten ihre eigenen Lizenz- und Attribution-Pflichten.
+Die Bergamot-SBOM basiert auf den exakten rekursiven Quell-Pins, Build-Dateien und Binary-Symbolen. Sie korrigiert PCRE2 auf 10.39 mit den Originalhinweisen von 2021 und ergänzt unter anderem ONNX.js, Eigen, Abseil, CLI11, cnpy, phf, pathie-cpp, fmt, half_float, mio sowie die Emscripten-/LLVM-Runtime. Für Eigen sind der Core/Dense-Include-Umfang und der Ausschluss der beiden LGPL-markierten Dateien dokumentiert. `any_type` bleibt wegen einer nicht auflösbaren Stack-Exchange-Provenienz ausdrücklich als `NOASSERTION` und `reviewRequired` markiert; Details stehen in [`any_type-PROVENANCE.txt`](public/licenses/bergamot/any_type-PROVENANCE.txt).
 
+Bei Aktualisierungen von Abhängigkeiten müssen die Versionen in den Notices und die beigelegten Lizenztexte anhand von `package-lock.json` und den installierten Paketen überprüft werden; bei Bergamot zusätzlich anhand von `public/bergamot/SBOM.json` und `public/bergamot/NOTICE.txt`. Reine Build-Abhängigkeiten sind gesondert in der Notice erwähnt; bei ihrer separaten Weitergabe gelten ihre eigenen Lizenz- und Attribution-Pflichten.
+
+Nach `npm ci` und `npm run build` validiert `npm run license:check` die SBOM, Artefakt-Hashes, Copyright-Marker, Binary-Nachweise und Ausschlüsse sowie die lokalen Links in `dist/`. Einträge mit `reviewRequired` werden als Warnung ausgegeben; ein erfolgreicher Dokumentationscheck ist für sie keine rechtliche Freigabe.
 

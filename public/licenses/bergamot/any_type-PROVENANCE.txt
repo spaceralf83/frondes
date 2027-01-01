@@ -1,0 +1,22 @@
+any_type provenance note — upstream review required
+
+The pinned Marian source contains src/3rd_party/any_type.h and the WASM binary
+contains any_type symbols. The header states:
+
+  Loosely inspired by boost::any.
+  Based on https://codereview.stackexchange.com/questions/48344
+  and http://coliru.stacked-crooked.com/a/a5eab9499d50e829
+
+Pinned source:
+https://github.com/marian-nmt/marian-dev/blob/e88c1aa5d5c5622cb52c7df09fbb7c3d7f4b5b5a/src/3rd_party/any_type.h
+
+The file was moved to src/3rd_party by Roman Grundkiewicz in commit
+https://github.com/marian-nmt/marian-dev/commit/c12d7de27aad09113cfa6afb1ea7b1985c4dec23
+after earlier development in src/common/any_type.h. Marian's repository-level
+license is reproduced in Marian-LICENSE.txt.
+
+No separate license grant for the referenced Stack Exchange material is present
+in the pinned Marian source. Automated access to that material was unavailable
+during this audit, so nit-x does not make an independent MIT, CC BY-SA or public
+domain determination for it. This provenance point remains explicitly open for
+upstream/legal review; it is not silently treated as a completed license clearance.
