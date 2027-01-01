@@ -7,8 +7,8 @@ import {
   upsertSessionInStore,
 } from '../utils/sessions.ts';
 
-const PENDING_OAUTH_KEY = 'nitx_pending_oauth_v1';
-const APP_CACHE_KEY = 'nitx_oauth_apps_v1';
+const PENDING_OAUTH_KEY = 'frondes_pending_oauth_v1';
+const APP_CACHE_KEY = 'frondes_oauth_apps_v1';
 const OAUTH_SCOPES = 'read write follow';
 const PUSH_OAUTH_SCOPE = 'push';
 
@@ -108,7 +108,7 @@ async function generatePkceChallenge(verifier: string): Promise<string> {
     // Never fall back to a flow without PKCE: WebCrypto is only missing in
     // insecure contexts (plain HTTP), where OAuth must not run anyway.
     throw new Error(
-      'Sichere Anmeldung nicht möglich: Dein Browser stellt hier keine WebCrypto-API bereit. Bitte öffne nit-x über HTTPS.',
+      'Sichere Anmeldung nicht möglich: Dein Browser stellt hier keine WebCrypto-API bereit. Bitte öffne Frondes über HTTPS.',
     );
   }
   const data = new TextEncoder().encode(verifier);
@@ -137,7 +137,7 @@ export async function registerOAuthApp(
       Accept: 'application/json',
     },
     body: JSON.stringify({
-      client_name: 'nit-x',
+      client_name: 'Frondes',
       redirect_uris: redirectUri,
       scopes,
       website: window.location.origin,

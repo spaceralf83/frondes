@@ -1,5 +1,5 @@
 [Unit]
-Description=Check for new nit-x builds every 15 minutes
+Description=Check for new Frondes builds every 15 minutes
 
 [Timer]
 OnBootSec=2min

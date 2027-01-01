@@ -16,7 +16,7 @@ export function PwaUpdateModal() {
               Neue Version - aktualisiere
             </div>
             <div id="pwa-update-modal-desc" className="pwa-update-modal-subtitle">
-              nit-x wird kurz neu geladen…
+              Frondes wird kurz neu geladen…
             </div>
           </div>
         </div>

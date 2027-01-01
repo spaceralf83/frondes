@@ -4,9 +4,9 @@
  */
 
 /**
- * Classes that Mastodon/GoToSocial emit in status and bio HTML and that nit-x
+ * Classes that Mastodon/GoToSocial emit in status and bio HTML and that Frondes
  * relies on (e.g. `hashtag` for in-app hashtag navigation). Every other class
- * from remote content is dropped so untrusted posts cannot borrow nit-x's own
+ * from remote content is dropped so untrusted posts cannot borrow Frondes' own
  * CSS classes (overlays, modals, buttons) to spoof UI.
  */
 export const STATUS_CLASS_ALLOWLIST: ReadonlySet<string> = new Set([

@@ -21,7 +21,7 @@ export type Route =
   | { view: 'thread'; status: Status };
 
 export interface NavigationHistoryState {
-  nitxNavigation: true;
+  frondesNavigation: true;
   historyIndex: number;
   routeIndex: number;
   route: Route;
@@ -35,7 +35,7 @@ export function createNavigationHistoryState(
   sentinel: boolean,
 ): NavigationHistoryState {
   return {
-    nitxNavigation: true,
+    frondesNavigation: true,
     historyIndex,
     routeIndex,
     route,
@@ -49,7 +49,7 @@ export function readNavigationHistoryState(
   if (!value || typeof value !== 'object') return null;
   const state = value as Partial<NavigationHistoryState>;
   if (
-    state.nitxNavigation !== true ||
+    state.frondesNavigation !== true ||
     !Number.isInteger(state.historyIndex) ||
     !Number.isInteger(state.routeIndex) ||
     (state.historyIndex ?? -1) < 0 ||

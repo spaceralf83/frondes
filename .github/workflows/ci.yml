@@ -49,7 +49,7 @@ jobs:
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@v7
         with:
-          name: nit-x-dist
+          name: frondes-dist
           path: dist
           if-no-files-found: error
           retention-days: 1
@@ -67,14 +67,14 @@ jobs:
       - name: Download build output
         uses: actions/download-artifact@v8
         with:
-          name: nit-x-dist
+          name: frondes-dist
           path: dist
 
       - name: Package dist archive and checksum
         run: |
           mkdir -p release
-          tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner -cf - -C dist . | gzip -n > release/nit-x-dist.tar.gz
-          (cd release && sha256sum nit-x-dist.tar.gz > SHA256SUMS)
+          tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner -cf - -C dist . | gzip -n > release/frondes-dist.tar.gz
+          (cd release && sha256sum frondes-dist.tar.gz > SHA256SUMS)
           cat release/SHA256SUMS
 
       - name: Publish rolling release
@@ -90,12 +90,12 @@ jobs:
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh api -X PATCH "repos/${REPO}/git/refs/tags/${TAG}" -f sha="$COMMIT_SHA" -F force=true >/dev/null
             # Upload archive before SHA256SUMS so polling servers never see a newer checksum for an older archive.
-            gh release upload "$TAG" release/nit-x-dist.tar.gz --repo "$REPO" --clobber
+            gh release upload "$TAG" release/frondes-dist.tar.gz --repo "$REPO" --clobber
             gh release upload "$TAG" release/SHA256SUMS --repo "$REPO" --clobber
             gh release edit "$TAG" --repo "$REPO" --title "Latest Build (main)" --notes "$NOTES" --latest
           else
             gh release create "$TAG" \
-              release/nit-x-dist.tar.gz \
+              release/frondes-dist.tar.gz \
               release/SHA256SUMS \
               --repo "$REPO" \
               --target "$COMMIT_SHA" \

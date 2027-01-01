@@ -98,8 +98,8 @@ export default defineConfig(({ command }) => {
           'pwa-maskable-512x512.png',
         ],
         manifest: {
-          name: 'nit-x — Fediverse Client',
-          short_name: 'nit-x',
+          name: 'Frondes — Fediverse Client',
+          short_name: 'Frondes',
           description:
             'Schnelles, chronologisches Frontend für Mastodon und GoToSocial.',
           lang: 'de',

@@ -133,7 +133,7 @@ select {
 }
 
 /* ===========================
-   App Shell (3-Column X Layout)
+   App Shell (3-Column Layout)
    =========================== */
 .app-shell {
   display: flex;

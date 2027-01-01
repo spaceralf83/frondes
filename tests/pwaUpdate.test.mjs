@@ -174,12 +174,12 @@ test('cancels a pending reload timer on dispose', () => {
 
 test('buildCacheBustedUrl and stripCacheBusterFromUrl preserve path, params, and hash', () => {
   const busted = buildCacheBustedUrl(
-    'https://nit-x.example/profile?view=notifications#top',
+    'https://frondes.example/profile?view=notifications#top',
     'abc123-42',
   );
   assert.equal(
     busted,
-    'https://nit-x.example/profile?view=notifications&_v=abc123-42#top',
+    'https://frondes.example/profile?view=notifications&_v=abc123-42#top',
   );
 
   assert.equal(
@@ -187,11 +187,11 @@ test('buildCacheBustedUrl and stripCacheBusterFromUrl preserve path, params, and
     '/profile?view=notifications#top',
   );
   assert.equal(
-    stripCacheBusterFromUrl('https://nit-x.example/?_v=abc123-42'),
+    stripCacheBusterFromUrl('https://frondes.example/?_v=abc123-42'),
     '/',
   );
   assert.equal(
-    stripCacheBusterFromUrl('https://nit-x.example/profile?view=notifications'),
+    stripCacheBusterFromUrl('https://frondes.example/profile?view=notifications'),
     null,
   );
 });
@@ -250,9 +250,9 @@ test('clearAppShellCaches removes workbox precaches while preserving unrelated c
   const fakeCaches = {
     async keys() {
       return [
-        'workbox-precache-v2-https://nit-x.example/',
-        'nit-x-other-engine-v1',
-        'nit-x-other-models-v1',
+        'workbox-precache-v2-https://frondes.example/',
+        'frondes-other-engine-v1',
+        'frondes-other-models-v1',
       ];
     },
     async delete(name) {
@@ -262,7 +262,7 @@ test('clearAppShellCaches removes workbox precaches while preserving unrelated c
   };
 
   await clearAppShellCaches(fakeCaches);
-  assert.deepEqual(deleted, ['workbox-precache-v2-https://nit-x.example/']);
+  assert.deepEqual(deleted, ['workbox-precache-v2-https://frondes.example/']);
 });
 
 test('handleVersionMismatch reloads automatically with remote buildId and ignores dev/same build', () => {

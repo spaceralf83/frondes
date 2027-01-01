@@ -144,7 +144,7 @@ function getViewLessUrl(): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
-const THEME_STORAGE_KEY = 'nitx_theme_v1';
+const THEME_STORAGE_KEY = 'frondes_theme_v1';
 
 function patchStatusInList(
   list: Status[],
@@ -1736,10 +1736,10 @@ export function App() {
             type="button"
             className="brand-btn"
             onClick={() => navigateRoot({ view: 'home' })}
-            aria-label="nit-x Startseite"
+            aria-label="Frondes-Startseite"
           >
             <BrandLogo size={30} />
-            <span className="brand-wordmark">nit-x</span>
+            <span className="brand-wordmark">Frondes</span>
             {session.isDemo && <span className="brand-badge">DEMO</span>}
           </button>
 
@@ -2318,7 +2318,7 @@ export function App() {
 
       {updateReady && !isUpdating && (
         <div className="update-banner" role="status" aria-live="polite">
-          <span>Neue Version von nit-x verfügbar</span>
+          <span>Neue Version von Frondes verfügbar</span>
           <button
             type="button"
             className="btn-solid"

@@ -1,8 +1,8 @@
-# nit-x
+# Frondes
 
-Ein Mastodon- / GoToSocial-Client in React + TypeScript, der sich an die Optik von X anlehnt — *„des is halt nit X“*, wie die Hessen sagen.
+Ein Mastodon-/GoToSocial-Client in React + TypeScript mit chronologischer Timeline und responsivem 3-Spalten-Layout.
 
-nit-x ist ein unabhängiges Projekt. Es besteht keine offizielle Verbindung zu X Corp., dem Mastodon-Projekt oder dem GoToSocial-Projekt; auch Sponsoring oder Unterstützung durch diese Projekte findet nicht statt. Die genannten Marken gehören ihren jeweiligen Inhabern.
+Frondes ist ein unabhängiges Projekt. Es besteht keine offizielle Verbindung zum Mastodon-Projekt oder zum GoToSocial-Projekt; auch Sponsoring oder Unterstützung durch diese Projekte findet nicht statt. Die genannten Marken gehören ihren jeweiligen Inhabern.
 
 ## MVP-Features
 
@@ -17,7 +17,7 @@ nit-x ist ein unabhängiges Projekt. Es besteht keine offizielle Verbindung zu X
 - **Native Push-Benachrichtigungen** für installierte PWAs über Web Push, inklusive Direktöffnung der Mitteilungen.
 - **Suche & Follow/Unfollow**: Live-Suche nach lokalen und Remote-Accounts (`@user@server`, `resolve=true`) sowie Beiträgen mit direktem Folgen/Entfolgen.
 - **Interaktionen**: Posts und Replies verfassen (inkl. Sichtbarkeit & CW), Beiträge liken (Favourite), boosten (Reblog), löschen sowie Thread- und Profilansicht.
-- **X-inspiriertes Design**: 3-Spalten-Desktop-Layout, responsive Tablet/Mobile-Navigation, Farbschemata (*Hellgrün*, *Dunkelgrün*).
+- **Responsives Design**: 3-Spalten-Desktop-Layout, responsive Tablet/Mobile-Navigation, Farbschemata (*Hellgrün*, *Dunkelgrün*).
 
 ## Lokal starten
 
@@ -47,9 +47,9 @@ Hashtags werden ohne Berücksichtigung der Groß-/Kleinschreibung zusammengefüh
 
 In der Desktop-Ansicht zeigt die Karte unter den Serverinformationen die fünf nutzungsstärksten Hashtags. Ein Klick auf einen Trend öffnet die Beitragssuche für dieses Hashtag.
 
-Dabei werden die Suchtreffer der eigenen Instanz zuerst auf Accounts eingegrenzt, denen du folgst. Das ist eine Filterung der gelieferten Suchtreffer, keine vollständige Durchsuchung der Historie aller gefolgten Accounts. Gibt es keine passenden Treffer, fragt nit-x zusätzlich die öffentlichen Tag-Timelines (`/api/v1/timelines/tag/:hashtag`) der anderen Trend-Quellserver ab. Die Ergebnisse werden dedupliziert und chronologisch zusammengeführt.
+Dabei werden die Suchtreffer der eigenen Instanz zuerst auf Accounts eingegrenzt, denen du folgst. Das ist eine Filterung der gelieferten Suchtreffer, keine vollständige Durchsuchung der Historie aller gefolgten Accounts. Gibt es keine passenden Treffer, fragt Frondes zusätzlich die öffentlichen Tag-Timelines (`/api/v1/timelines/tag/:hashtag`) der anderen Trend-Quellserver ab. Die Ergebnisse werden dedupliziert und chronologisch zusammengeführt.
 
-Externe Beiträge sind read-only und mit **„von Server X“** sowie einem Link zum Original gekennzeichnet. Like, Boost, Reply und Lesezeichen werden für diese fremden Status-IDs nicht angeboten. Voraussetzung ist, dass der jeweilige Quellserver die Tag-Timeline öffentlich und per CORS freigibt.
+Externe Beiträge sind read-only und mit **„vom Quellserver“** sowie einem Link zum Original gekennzeichnet. Like, Boost, Reply und Lesezeichen werden für diese fremden Status-IDs nicht angeboten. Voraussetzung ist, dass der jeweilige Quellserver die Tag-Timeline öffentlich und per CORS freigibt.
 
 ## Push-Benachrichtigungen
 
@@ -63,7 +63,7 @@ Stelle sicher, dass deine GoToSocial-Instanz per HTTPS (oder lokal mit erlaubter
 
 ## Deployment (Caddy & Nginx)
 
-Da **nit-x** eine reine statische Single-Page-Application (SPA) ohne eigenes Backend ist, wird keine eigene `systemd`-Unit benötigt. Nach `npm run build` reicht es, den Inhalt des Ordners `dist/` über einen Webserver (z. B. Caddy oder Nginx) per **HTTPS** auszuliefern.
+Da **Frondes** eine reine statische Single-Page-Application (SPA) ohne eigenes Backend ist, wird keine eigene `systemd`-Unit benötigt. Nach `npm run build` reicht es, den Inhalt des Ordners `dist/` über einen Webserver (z. B. Caddy oder Nginx) per **HTTPS** auszuliefern.
 
 > **Wichtig:**
 > - **HTTPS** ist Voraussetzung für die PWA-Installation und den Service Worker.
@@ -71,41 +71,41 @@ Da **nit-x** eine reine statische Single-Page-Application (SPA) ohne eigenes Bac
 
 ### 1a. Automatischer Abruf vom GitHub-Release (empfohlen)
 
-Bei jedem erfolgreichen Push auf `main` veröffentlicht GitHub Actions das fertige Produktions-Build als `nit-x-dist.tar.gz` samt `SHA256SUMS` im Rolling-Release `latest`.
+Bei jedem erfolgreichen Push auf `main` veröffentlicht GitHub Actions das fertige Produktions-Build als `frondes-dist.tar.gz` samt `SHA256SUMS` im Rolling-Release `latest`.
 
-Mit dem beiliegenden Skript [`deploy/update-nit-x.sh`](deploy/update-nit-x.sh) holt dein Server neue Builds automatisch ab, prüft die SHA-256-Prüfsumme, entpackt in `/var/www/nit-x/releases/<sha>` und schaltet den Symlink `/var/www/nit-x/current` atomar um (ältere Releases bleiben für schnelle Rollbacks erhalten):
+Mit dem beiliegenden Skript [`deploy/update-frondes.sh`](deploy/update-frondes.sh) holt dein Server neue Builds automatisch ab, prüft die SHA-256-Prüfsumme, entpackt in `/var/www/frondes/releases/<sha>` und schaltet den Symlink `/var/www/frondes/current` atomar um (ältere Releases bleiben für schnelle Rollbacks erhalten):
 
 ```bash
-sudo install -m 0755 deploy/update-nit-x.sh /usr/local/bin/update-nit-x.sh
-sudo mkdir -p /var/www/nit-x
-sudo /usr/local/bin/update-nit-x.sh
+sudo install -m 0755 deploy/update-frondes.sh /usr/local/bin/update-frondes.sh
+sudo mkdir -p /var/www/frondes
+sudo /usr/local/bin/update-frondes.sh
 ```
 
 Für regelmäßige automatische Updates alle 15 Minuten via `systemd`-Timer:
 
 ```bash
-sudo install -m 0644 deploy/nit-x-update.service /etc/systemd/system/nit-x-update.service
-sudo install -m 0644 deploy/nit-x-update.timer /etc/systemd/system/nit-x-update.timer
+sudo install -m 0644 deploy/frondes-update.service /etc/systemd/system/frondes-update.service
+sudo install -m 0644 deploy/frondes-update.timer /etc/systemd/system/frondes-update.timer
 sudo systemctl daemon-reload
-sudo systemctl enable --now nit-x-update.timer
+sudo systemctl enable --now frondes-update.timer
 ```
 
-> **Hinweis:** Bei Nutzung von `update-nit-x.sh` zeige in deiner Caddy- oder Nginx-Konfiguration auf `/var/www/nit-x/current` als Webroot statt `/var/www/nit-x`. Optionale Anpassungen (`NITX_REPO`, `NITX_RELEASE_TAG`, `NITX_INSTALL_DIR`, `NITX_KEEP_RELEASES`) können in `/etc/default/nit-x-update` hinterlegt werden.
+> **Hinweis:** Bei Nutzung von `update-frondes.sh` zeige in deiner Caddy- oder Nginx-Konfiguration auf `/var/www/frondes/current` als Webroot statt `/var/www/frondes`. Optionale Anpassungen (`FRONDES_REPO`, `FRONDES_RELEASE_TAG`, `FRONDES_INSTALL_DIR`, `FRONDES_KEEP_RELEASES`) können in `/etc/default/frondes-update` hinterlegt werden.
 
 ### 1b. Alternativ: Manuell bauen und kopieren
 
 ```bash
 npm install
 npm run build
-sudo mkdir -p /var/www/nit-x
-sudo cp -r dist/* /var/www/nit-x/
+sudo mkdir -p /var/www/frondes
+sudo cp -r dist/* /var/www/frondes/
 ```
 
 ### 2a. Betrieb mit Caddy
 
 ```caddy
-nit-x.deine-domain.de {
-    root * /var/www/nit-x/current
+frondes.deine-domain.de {
+    root * /var/www/frondes/current
     encode gzip zstd
     @noCache path / /index.html /version.json /sw.js /manifest.webmanifest
     header @noCache Cache-Control "no-cache, no-store, must-revalidate"
@@ -115,7 +115,7 @@ nit-x.deine-domain.de {
 }
 ```
 
-Caddy kümmert sich automatisch um das TLS-Zertifikat (Let's Encrypt). *(Bei manuellem Deployment aus 1b stattdessen `root * /var/www/nit-x` verwenden.)*
+Caddy kümmert sich automatisch um das TLS-Zertifikat (Let's Encrypt). *(Bei manuellem Deployment aus 1b stattdessen `root * /var/www/frondes` verwenden.)*
 
 ### 2b. Betrieb mit Nginx
 
@@ -123,20 +123,20 @@ Caddy kümmert sich automatisch um das TLS-Zertifikat (Let's Encrypt). *(Bei man
 server {
     listen 80;
     listen [::]:80;
-    server_name nit-x.deine-domain.de;
+    server_name frondes.deine-domain.de;
     return 301 https://$host$request_uri;
 }
 
 server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
-    server_name nit-x.deine-domain.de;
+    server_name frondes.deine-domain.de;
 
     # TLS-Zertifikate (z. B. via Certbot / Let's Encrypt)
-    ssl_certificate     /etc/letsencrypt/live/nit-x.deine-domain.de/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/nit-x.deine-domain.de/privkey.pem;
+    ssl_certificate     /etc/letsencrypt/live/frondes.deine-domain.de/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/frondes.deine-domain.de/privkey.pem;
 
-    root /var/www/nit-x/current;
+    root /var/www/frondes/current;
     index index.html;
 
     # SPA-Fallback (wichtig für /oauth/callback)
@@ -168,13 +168,13 @@ server {
 }
 ```
 
-*(Bei manuellem Deployment aus 1b stattdessen `root /var/www/nit-x;` verwenden.)*
+*(Bei manuellem Deployment aus 1b stattdessen `root /var/www/frondes;` verwenden.)*
 
 ## Lizenzen und Drittkomponenten
 
-nit-x steht unter der [MIT-Lizenz](LICENSE). Eingebundene Drittkomponenten bleiben unter ihren eigenen Lizenzen. Die für den Produktions-Build relevanten Hinweise stehen in [THIRD_PARTY_NOTICES.html](public/THIRD_PARTY_NOTICES.html) (browserfreundliche Ansicht) sowie [THIRD_PARTY_NOTICES.md](public/THIRD_PARTY_NOTICES.md); die vollständigen Lizenztexte liegen in [`public/licenses/`](public/licenses/).
+Frondes steht unter der [MIT-Lizenz](LICENSE). Eingebundene Drittkomponenten bleiben unter ihren eigenen Lizenzen. Die für den Produktions-Build relevanten Hinweise stehen in [THIRD_PARTY_NOTICES.html](public/THIRD_PARTY_NOTICES.html) (browserfreundliche Ansicht) sowie [THIRD_PARTY_NOTICES.md](public/THIRD_PARTY_NOTICES.md); die vollständigen Lizenztexte liegen in [`public/licenses/`](public/licenses/).
 
-Beim Build werden `LICENSE`, `THIRD_PARTY_NOTICES.html`, `THIRD_PARTY_NOTICES.md` und `licenses/` vollständig nach `dist/` (und ins Release-Archiv `nit-x-dist.tar.gz`) übernommen und vom Service-Worker-SPA-Fallback (`navigateFallbackDenylist`) ausgenommen. Sie bleiben dadurch auch bei aktivem PWA-Service-Worker direkt unter `/LICENSE`, `/THIRD_PARTY_NOTICES.html`, `/THIRD_PARTY_NOTICES.md` und `/licenses/` abrufbar. Zusätzlich verlinken die App-Oberfläche (Einstellungen und Login) sowie `<link rel="license">` direkt auf diese Hinweise.
+Beim Build werden `LICENSE`, `THIRD_PARTY_NOTICES.html`, `THIRD_PARTY_NOTICES.md` und `licenses/` vollständig nach `dist/` (und ins Release-Archiv `frondes-dist.tar.gz`) übernommen und vom Service-Worker-SPA-Fallback (`navigateFallbackDenylist`) ausgenommen. Sie bleiben dadurch auch bei aktivem PWA-Service-Worker direkt unter `/LICENSE`, `/THIRD_PARTY_NOTICES.html`, `/THIRD_PARTY_NOTICES.md` und `/licenses/` abrufbar. Zusätzlich verlinken die App-Oberfläche (Einstellungen und Login) sowie `<link rel="license">` direkt auf diese Hinweise.
 
 Die Notice deckt aktuell folgende ausgelieferte Komponenten ab:
 
