@@ -3509,13 +3509,9 @@ select {
 }
 
 /* ===========================
-   Mobile Radial Menu & FAB
+   Mobile Radial Menu
    =========================== */
 .radial-menu {
-  display: none;
-}
-
-.mobile-fab {
   display: none;
 }
 
@@ -3600,7 +3596,7 @@ select {
     min-height: 0;
     border-left: none;
     border-right: none;
-    padding-bottom: 96px;
+    padding-bottom: 88px;
     overflow-y: auto;
     overscroll-behavior-y: contain;
     -webkit-overflow-scrolling: touch;
@@ -3722,6 +3718,15 @@ select {
     border-color: var(--accent);
   }
 
+  .radial-menu-item-btn.primary {
+    background: var(--btn-solid-bg);
+    border-color: transparent;
+    color: var(--btn-solid-text);
+    box-shadow:
+      0 3px 10px rgba(0, 0, 0, 0.16),
+      0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+
   .radial-menu-avatar {
     width: 28px;
     height: 28px;
@@ -3744,34 +3749,13 @@ select {
     }
   }
 
-  .mobile-fab {
-    position: absolute;
-    right: calc(18px + env(safe-area-inset-right));
-    bottom: calc(22px + env(safe-area-inset-bottom));
-    z-index: 31;
-    width: 54px;
-    height: 54px;
-    border-radius: 9999px;
-    background: var(--accent);
-    color: #ffffff;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 6px 18px rgba(29, 155, 240, 0.4);
-    touch-action: manipulation;
-  }
-
   .toast {
     position: absolute;
-    right: 88px;
+    right: 16px;
     bottom: calc(88px + env(safe-area-inset-bottom));
     left: 16px;
     transform: none;
     text-align: center;
-  }
-
-  .app-shell.is-thread-view .toast {
-    right: 16px;
   }
 
   .update-banner {
@@ -4515,15 +4499,13 @@ select {
     color: #b7f5cc;
   }
 
-  [data-theme='solarpunk'] .mobile-fab {
-    border-radius: 16px;
+  [data-theme='solarpunk'] .radial-menu-item-btn.primary {
     background: linear-gradient(180deg, #1d7c4a 0%, #156239 100%);
     color: #fcfbf7;
     box-shadow: 0 2px 0 rgba(14, 59, 35, 0.28), 0 6px 14px rgba(22, 106, 62, 0.28);
   }
 
-  [data-theme='solarpunk-dusk'] .mobile-fab {
-    border-radius: 16px;
+  [data-theme='solarpunk-dusk'] .radial-menu-item-btn.primary {
     background: linear-gradient(180deg, #57cf85 0%, #3fb56d 100%);
     color: var(--text-inverse);
     box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 6px 18px rgba(76, 195, 122, 0.28);
