@@ -2081,10 +2081,10 @@ export function App() {
     />
   );
 
-  const showMobileFab = currentRoute.view !== 'thread';
+  const showMobileCompose = currentRoute.view !== 'thread';
 
   return (
-    <div className={`app-shell ${!showMobileFab ? 'is-thread-view' : ''}`}>
+    <div className="app-shell">
       {/* Left Sidebar (Desktop & Tablet) */}
       <aside className="left-sidebar" aria-label="Hauptnavigation">
         <div className="left-sidebar-top">
@@ -2543,6 +2543,17 @@ export function App() {
       {/* Mobile Radial Menu */}
       <MobileRadialMenu
         items={[
+          ...(showMobileCompose
+            ? [
+                {
+                  id: 'compose',
+                  label: 'Neuen Beitrag verfassen',
+                  icon: <Feather size={24} />,
+                  variant: 'primary' as const,
+                  onSelect: openNewCompose,
+                },
+              ]
+            : []),
           {
             id: 'home',
             label: 'Startseite',
@@ -2631,18 +2642,6 @@ export function App() {
           },
         ]}
       />
-
-      {/* Mobile Floating Compose Button */}
-      {showMobileFab && (
-        <button
-          type="button"
-          className="mobile-fab"
-          onClick={openNewCompose}
-          aria-label="Neuen Beitrag verfassen"
-        >
-          <Feather size={22} />
-        </button>
-      )}
 
       {/* Compose / Reply / Edit Modal */}
       {composeModalOpen && (

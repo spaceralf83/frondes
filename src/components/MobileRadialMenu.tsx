@@ -7,6 +7,7 @@ export interface RadialMenuItem {
   icon: ReactNode;
   active?: boolean;
   badge?: string;
+  variant?: 'primary';
   onSelect: () => void;
 }
 
@@ -56,7 +57,7 @@ export function MobileRadialMenu({ items }: MobileRadialMenuProps) {
             <div key={item.id} className="radial-menu-item" style={style}>
               <button
                 type="button"
-                className={`radial-menu-item-btn${item.active ? ' active' : ''}`}
+                className={`radial-menu-item-btn${item.active ? ' active' : ''}${item.variant === 'primary' ? ' primary' : ''}`}
                 aria-label={item.label}
                 tabIndex={open ? 0 : -1}
                 onClick={() => {
