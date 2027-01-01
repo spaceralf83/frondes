@@ -65,7 +65,7 @@ export function formatHandle(account: Account, instanceHost?: string): string {
  * Tags allowed in remote status/bio HTML. `img` is intentionally absent:
  * Mastodon never sends images in `content`, and allowing them would let
  * posts fetched directly from external instances embed tracking pixels.
- * Custom emoji images are inserted afterwards by nit-x itself.
+ * Custom emoji images are inserted afterwards by Frondes itself.
  */
 const STATUS_ALLOWED_TAGS = [
   'p',

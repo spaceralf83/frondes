@@ -1,6 +1,6 @@
 import type { AuthSession, Notification } from '../types/mastodon';
 
-const NOTIFICATION_READ_STORAGE_KEY = 'nitx_notification_read_v1';
+const NOTIFICATION_READ_STORAGE_KEY = 'frondes_notification_read_v1';
 
 export function getNotificationReadKey(session: AuthSession | null): string | null {
   if (!session) return null;

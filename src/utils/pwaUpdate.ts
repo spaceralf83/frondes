@@ -2,7 +2,7 @@ export const AUTO_UPDATE_RELOAD_DELAY_MS = 1400;
 export const MANUAL_UPDATE_RELOAD_DELAY_MS = 600;
 export const CACHE_BUSTER_PARAM = '_v';
 export const VERSION_MANIFEST_PATH = '/version.json';
-export const RELOAD_GUARD_STORAGE_KEY = 'nit-x:update-reload-guard';
+export const RELOAD_GUARD_STORAGE_KEY = 'frondes:update-reload-guard';
 export const RELOAD_GUARD_WINDOW_MS = 60 * 1000;
 
 export interface ReloadGuardStorage {

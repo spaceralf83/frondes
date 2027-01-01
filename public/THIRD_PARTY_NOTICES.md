@@ -1,6 +1,6 @@
 # Third-Party-Notices
 
-nit-x selbst steht unter der MIT-Lizenz; der vollständige Lizenztext liegt im Repository und im Produktions-Build unter [`/LICENSE`](LICENSE). Die unten aufgeführten Drittkomponenten bleiben unter ihren jeweiligen Lizenzen.
+Frondes selbst steht unter der MIT-Lizenz; der vollständige Lizenztext liegt im Repository und im Produktions-Build unter [`/LICENSE`](LICENSE). Die unten aufgeführten Drittkomponenten bleiben unter ihren jeweiligen Lizenzen.
 
 Diese Datei, die browserfreundliche HTML-Ansicht [`/THIRD_PARTY_NOTICES.html`](THIRD_PARTY_NOTICES.html), das Verzeichnis `licenses/` sowie `LICENSE` werden durch `npm run build` unverändert in `dist/` bereitgestellt und vom Service-Worker-SPA-Fallback ausgenommen. In einer bereitgestellten Installation sind sie deshalb unter `/LICENSE`, `/THIRD_PARTY_NOTICES.html`, `/THIRD_PARTY_NOTICES.md` und `/licenses/` direkt abrufbar. Die npm-Versionsangaben beziehen sich auf `package-lock.json`.
 
@@ -22,7 +22,7 @@ Die Datei `Vite-LICENSE.txt` enthält die Lizenz des Vite-Kerns einschließlich 
 
 ## Lizenzwahl bei DOMPurify
 
-DOMPurify 3.5.2 wird unter den Alternativen `MPL-2.0 OR Apache-2.0` angeboten. Für die Distribution durch nit-x wird **Apache License 2.0** gewählt. Der ursprüngliche Lizenzheader von DOMPurify nennt „(c) Cure53 and other contributors“ und verweist auf die beiden Lizenzen. Beide Lizenztexte sind zur vollständigen Dokumentation beigelegt; für die hier gewählte Distribution ist der Apache-2.0-Text maßgeblich. Diese Wahl ändert nicht die MIT-Lizenz des übrigen Projekts.
+DOMPurify 3.5.2 wird unter den Alternativen `MPL-2.0 OR Apache-2.0` angeboten. Für die Distribution durch Frondes wird **Apache License 2.0** gewählt. Der ursprüngliche Lizenzheader von DOMPurify nennt „(c) Cure53 and other contributors“ und verweist auf die beiden Lizenzen. Beide Lizenztexte sind zur vollständigen Dokumentation beigelegt; für die hier gewählte Distribution ist der Apache-2.0-Text maßgeblich. Diese Wahl ändert nicht die MIT-Lizenz des übrigen Projekts.
 
 ## Service-Worker-Loader (`@trickfilm400/rollup-plugin-off-main-thread`)
 
@@ -42,4 +42,4 @@ Nach `npm ci` und `npm run build` prüft `npm run license:check` die MIT-Angaben
 
 ## Marken und Projektzugehörigkeit
 
-nit-x ist ein unabhängiges Projekt. Es besteht keine offizielle Verbindung zu X Corp., dem Mastodon-Projekt oder dem GoToSocial-Projekt; auch Sponsoring oder Unterstützung durch diese Projekte findet nicht statt. Die genannten Marken gehören ihren jeweiligen Inhabern. Die optische Anlehnung an X bedeutet keine Zugehörigkeit zu X.
+Frondes ist ein unabhängiges Projekt. Es besteht keine offizielle Verbindung zum Mastodon-Projekt oder zum GoToSocial-Projekt; auch Sponsoring oder Unterstützung durch diese Projekte findet nicht statt. Die genannten Marken gehören ihren jeweiligen Inhabern.

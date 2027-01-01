@@ -58,7 +58,7 @@ export function ExitAppDialog({ onCancel, onConfirm }: ExitAppDialogProps) {
         aria-describedby="exit-app-dialog-description"
       >
         <h2 id="exit-app-dialog-title" className="exit-app-dialog-title">
-          nit-x verlassen?
+          Frondes verlassen?
         </h2>
         <p id="exit-app-dialog-description" className="exit-app-dialog-description">
           Möchtest du die App wirklich verlassen?

@@ -13,7 +13,7 @@ test('filterAllowedClasses keeps only Mastodon microformat classes', () => {
   assert.equal(filterAllowedClasses('u-url mention'), 'u-url mention');
   assert.equal(filterAllowedClasses('  invisible   ellipsis '), 'invisible ellipsis');
   assert.equal(filterAllowedClasses('hashtag hashtag'), 'hashtag');
-  // nit-x's own UI classes must not be borrowable by remote content
+  // The app's own UI classes must not be borrowable by remote content
   assert.equal(filterAllowedClasses('modal-overlay compose-modal'), '');
   assert.equal(filterAllowedClasses('mention modal-overlay'), 'mention');
   assert.equal(filterAllowedClasses('custom-emoji'), '');

@@ -1,7 +1,7 @@
 import type { Account, AuthSession } from '../types/mastodon';
 
-export const LEGACY_SESSION_STORAGE_KEY = 'nitx_auth_session_v1';
-export const SESSIONS_STORAGE_KEY = 'nitx_auth_sessions_v2';
+export const LEGACY_SESSION_STORAGE_KEY = 'frondes_auth_session_v1';
+export const SESSIONS_STORAGE_KEY = 'frondes_auth_sessions_v2';
 
 export interface SessionStore {
   sessions: AuthSession[];

@@ -64,10 +64,10 @@ export function LoginView({
 
   return (
     <main className="login-page">
-      <section className="login-hero" aria-label="nit-x Branding">
+      <section className="login-hero" aria-label="Frondes Branding">
         <BrandLogo size={160} className="login-hero-logo" />
         <p className="login-hero-tagline">
-          „Des is halt nit X“ — Dein schnelles, chronologisches Frontend für{' '}
+          Frondes — Dein schnelles, chronologisches Frontend für{' '}
           <strong>GoToSocial</strong> &amp; <strong>Mastodon</strong>.
         </p>
       </section>
@@ -230,7 +230,7 @@ export function LoginView({
             Lizenzen &amp; Drittkomponenten
           </a>
           <span className="login-legal-disclaimer">
-            Unabhängiges Projekt; keine offizielle Verbindung oder Unterstützung durch X,
+            Unabhängiges Projekt; keine offizielle Verbindung oder Unterstützung durch
             Mastodon oder GoToSocial.
           </span>
         </footer>

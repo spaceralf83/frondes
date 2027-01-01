@@ -83,12 +83,12 @@ const DEMO_ME: Account = {
   display_name: 'Ralf (Demo)',
   locked: false,
   created_at: '2024-03-10T12:00:00.000Z',
-  note: '<p>Entwickle <strong>nit-x</strong> — des is halt nit X. Self-hosted auf GoToSocial.</p>',
+  note: '<p>Entwickle <strong>Frondes</strong>. Self-hosted auf GoToSocial.</p>',
   source: {
-    note: 'Entwickle nit-x — des is halt nit X. Self-hosted auf GoToSocial.',
+    note: 'Entwickle Frondes. Self-hosted auf GoToSocial.',
   },
   url: 'https://gts.demo.local/@ralf',
-  avatar: makeAvatar('RA', '#1D9BF0'),
+  avatar: makeAvatar('RA', '#2E8B57'),
   header: makeBanner('#0F2027', '#203A43'),
   followers_count: 142,
   following_count: 68,
@@ -179,7 +179,7 @@ const INITIAL_STATUSES: Status[] = [
     favourited: false,
     reblogged: false,
     content:
-      '<p>Endlich ein schlankes, schnelles Frontend für <a href="https://gotosocial.org">#GoToSocial</a> im klaren X-Layout — ohne Algorithmus-Lärm, einfach chronologische Timeline und volle Kontrolle über den eigenen Server. 🚀</p>',
+      '<p>Endlich ein schlankes, schnelles Frontend für <a href="https://gotosocial.org">#GoToSocial</a> im klaren 3-Spalten-Layout — ohne Algorithmus-Lärm, einfach chronologische Timeline und volle Kontrolle über den eigenen Server. 🚀</p>',
     reblog: null,
     account: DEMO_ACCOUNTS[2],
     media_attachments: [],
@@ -242,7 +242,7 @@ const INITIAL_STATUSES: Status[] = [
     favourited: false,
     reblogged: false,
     content:
-      '<p>Gude Fediverse! Teste gerade das neue MVP von <strong>nit-x</strong> gegen meine lokale GoToSocial-Instanz. OAuth2, Home-Timeline, Notifications, Suche, Follow/Unfollow, Likes &amp; Boosts laufen alle sauber. „Des is halt nit X!“</p>',
+      '<p>Gude Fediverse! Teste gerade das neue MVP von <strong>Frondes</strong> gegen meine lokale GoToSocial-Instanz. OAuth2, Home-Timeline, Notifications, Suche, Follow/Unfollow, Likes &amp; Boosts laufen alle sauber.</p>',
     reblog: null,
     account: DEMO_ME,
     media_attachments: [],
@@ -396,7 +396,7 @@ export class DemoClient implements FediverseClient {
       id: 'sched-demo-1',
       scheduled_at: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
       params: {
-        text: 'Zeitgesteuerter Demo-Beitrag: Später erscheint dieser Post automatisch in der Timeline. #nitx #Fediverse',
+        text: 'Zeitgesteuerter Demo-Beitrag: Später erscheint dieser Post automatisch in der Timeline. #Frondes #Fediverse',
         visibility: 'public',
         sensitive: false,
         spoiler_text: null,
@@ -468,7 +468,7 @@ export class DemoClient implements FediverseClient {
     return {
       domain: 'gts.demo.local',
       title: 'GoToSocial Demo',
-      description: 'Lokaler Demo-Modus zum Testen aller nit-x Funktionen',
+      description: 'Lokaler Demo-Modus zum Testen aller Frondes-Funktionen',
       version: '0.18.0-demo (GoToSocial)',
       maxCharacters: 500,
     };

@@ -1,4 +1,4 @@
-function readNitxPushPayload(event) {
+function readFrondesPushPayload(event) {
   if (!event.data) return {};
   const text = event.data.text();
   try {
@@ -10,20 +10,20 @@ function readNitxPushPayload(event) {
 }
 
 self.addEventListener('push', (event) => {
-  const payload = readNitxPushPayload(event);
+  const payload = readFrondesPushPayload(event);
   const notificationId = payload.notification_id ?? payload.notificationId;
   const title =
     typeof payload.title === 'string' && payload.title.trim()
       ? payload.title
-      : 'Neue Mitteilung auf nit-x';
+      : 'Neue Mitteilung auf Frondes';
   const options = {
     body:
       typeof payload.body === 'string' && payload.body.trim()
         ? payload.body
-        : 'Öffne nit-x, um die neue Mitteilung zu lesen.',
+        : 'Öffne Frondes, um die neue Mitteilung zu lesen.',
     icon: '/pwa-192x192.png',
     badge: '/pwa-192x192.png',
-    tag: notificationId === undefined ? `nitx-${Date.now()}` : String(notificationId),
+    tag: notificationId === undefined ? `frondes-${Date.now()}` : String(notificationId),
     data: { url: '/?view=notifications' },
   };
   event.waitUntil(self.registration.showNotification(title, options));

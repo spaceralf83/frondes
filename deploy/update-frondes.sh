@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Lädt das aktuelle Produktions-Build von nit-x aus dem GitHub-Release herunter,
-# prüft die SHA-256-Prüfsumme und schaltet /var/www/nit-x/current atomar um.
+# Lädt das aktuelle Produktions-Build von Frondes aus dem GitHub-Release herunter,
+# prüft die SHA-256-Prüfsumme und schaltet /var/www/frondes/current atomar um.
 
-REPO="${NITX_REPO:-spaceralf83/nit-x}"
-RELEASE_TAG="${NITX_RELEASE_TAG:-latest}"
-INSTALL_DIR="${NITX_INSTALL_DIR:-/var/www/nit-x}"
-KEEP_RELEASES="${NITX_KEEP_RELEASES:-5}"
-ARCHIVE_NAME="nit-x-dist.tar.gz"
-BASE_URL="${NITX_BASE_URL:-https://github.com/${REPO}/releases/download/${RELEASE_TAG}}"
+REPO="${FRONDES_REPO:-spaceralf83/frondes}"
+RELEASE_TAG="${FRONDES_RELEASE_TAG:-latest}"
+INSTALL_DIR="${FRONDES_INSTALL_DIR:-/var/www/frondes}"
+KEEP_RELEASES="${FRONDES_KEEP_RELEASES:-5}"
+ARCHIVE_NAME="frondes-dist.tar.gz"
+BASE_URL="${FRONDES_BASE_URL:-https://github.com/${REPO}/releases/download/${RELEASE_TAG}}"
 
 FORCE=0
 for arg in "$@"; do
@@ -22,11 +22,11 @@ for arg in "$@"; do
 Verwendung: $(basename "$0") [--force]
 
 Umgebungsvariablen:
-  NITX_REPO           GitHub-Repository (Standard: spaceralf83/nit-x)
-  NITX_RELEASE_TAG    Release-Tag (Standard: latest)
-  NITX_INSTALL_DIR    Zielverzeichnis auf dem Server (Standard: /var/www/nit-x)
-  NITX_KEEP_RELEASES  Anzahl behaltener älterer Releases (Standard: 5)
-  NITX_BASE_URL       Eigene Download-Basis-URL (Standard: GitHub Release URL)
+  FRONDES_REPO           GitHub-Repository (Standard: spaceralf83/frondes)
+  FRONDES_RELEASE_TAG    Release-Tag (Standard: latest)
+  FRONDES_INSTALL_DIR    Zielverzeichnis auf dem Server (Standard: /var/www/frondes)
+  FRONDES_KEEP_RELEASES  Anzahl behaltener älterer Releases (Standard: 5)
+  FRONDES_BASE_URL       Eigene Download-Basis-URL (Standard: GitHub Release URL)
 EOF
       exit 0
       ;;
@@ -45,7 +45,7 @@ for cmd in curl tar sha256sum mktemp ln mv; do
 done
 
 if ! [[ "$KEEP_RELEASES" =~ ^[0-9]+$ ]] || [ "$KEEP_RELEASES" -lt 1 ]; then
-  echo "NITX_KEEP_RELEASES muss eine positive Ganzzahl sein (aktuell: $KEEP_RELEASES)." >&2
+  echo "FRONDES_KEEP_RELEASES muss eine positive Ganzzahl sein (aktuell: $KEEP_RELEASES)." >&2
   exit 1
 fi
 
@@ -55,7 +55,7 @@ mkdir -p "${INSTALL_DIR}/releases"
 if command -v flock >/dev/null 2>&1; then
   exec 9>"${INSTALL_DIR}/.update.lock"
   if ! flock -n 9; then
-    echo "Ein anderes nit-x-Update läuft bereits."
+    echo "Ein anderes Frondes-Update läuft bereits."
     exit 0
   fi
 fi
@@ -88,12 +88,12 @@ CURRENT_LINK="${INSTALL_DIR}/current"
 if [ "$FORCE" -eq 0 ] && [ -f "$CURRENT_SHA_FILE" ] && [ -f "${CURRENT_LINK}/index.html" ]; then
   LOCAL_SHA="$(tr -d '[:space:]' < "$CURRENT_SHA_FILE")"
   if [ "$LOCAL_SHA" = "$REMOTE_SHA" ]; then
-    echo "nit-x ist bereits aktuell (${SHORT_SHA})."
+    echo "Frondes ist bereits aktuell (${SHORT_SHA})."
     exit 0
   fi
 fi
 
-echo "Lade neues nit-x-Build (${SHORT_SHA})..."
+echo "Lade neues Frondes-Build (${SHORT_SHA})..."
 curl "${CURL_ARGS[@]}" "${BASE_URL}/${ARCHIVE_NAME}" -o "${TMP_DIR}/${ARCHIVE_NAME}"
 
 printf '%s  %s\n' "$REMOTE_SHA" "$ARCHIVE_NAME" > "${TMP_DIR}/expected.sha256"
@@ -152,4 +152,4 @@ while IFS= read -r dir_path; do
   fi
 done < <(find "${INSTALL_DIR}/releases" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' | sort -rn | cut -d' ' -f2-)
 
-echo "nit-x erfolgreich auf Build ${SHORT_SHA} aktualisiert (${CURRENT_LINK} -> releases/${REMOTE_SHA})."
+echo "Frondes erfolgreich auf Build ${SHORT_SHA} aktualisiert (${CURRENT_LINK} -> releases/${REMOTE_SHA})."

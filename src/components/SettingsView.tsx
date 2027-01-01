@@ -98,7 +98,7 @@ export function SettingsView({
     setInstalling(true);
     try {
       const installed = await onPromptInstall();
-      if (installed) onShowToast('nit-x wurde installiert');
+      if (installed) onShowToast('Frondes wurde installiert');
     } catch (error) {
       onShowToast(
         error instanceof Error ? error.message : 'Die Installation konnte nicht gestartet werden.',
@@ -214,7 +214,7 @@ export function SettingsView({
             </span>
             <div className="settings-row-copy">
               <strong>Farbschema</strong>
-              <span>Wähle das Erscheinungsbild von nit-x.</span>
+              <span>Wähle das Erscheinungsbild von Frondes.</span>
             </div>
             <div className="theme-switcher" role="group" aria-label="Farbschema">
               {THEME_OPTIONS.map(({ mode, label }) => (
@@ -321,9 +321,9 @@ export function SettingsView({
               <strong>App installieren</strong>
               <span>
                 {isInstalled
-                  ? 'nit-x ist als App installiert.'
+                  ? 'Frondes ist als App installiert.'
                   : canInstall
-                    ? 'Installiere nit-x für den direkten Zugriff und Offline-Funktionen.'
+                    ? 'Installiere Frondes für den direkten Zugriff und Offline-Funktionen.'
                     : 'Nutze im Browsermenü „App installieren“ oder „Zum Startbildschirm hinzufügen“.'}
               </span>
             </div>
@@ -380,8 +380,8 @@ export function SettingsView({
               <FileText size={20} />
             </span>
             <div className="settings-row-copy">
-              <strong>nit-x Lizenz (MIT)</strong>
-              <span>Vollständiger Lizenztext von nit-x.</span>
+              <strong>Frondes-Lizenz (MIT)</strong>
+              <span>Vollständiger Lizenztext von Frondes.</span>
             </div>
             <ExternalLink size={16} className="settings-link-icon" aria-hidden="true" />
           </a>

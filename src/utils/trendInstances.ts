@@ -7,7 +7,7 @@ export const DEFAULT_TREND_INSTANCES = [
   'https://mstdn.social',
 ];
 
-const TREND_INSTANCES_STORAGE_KEY = 'nitx_trend_instances_v1';
+const TREND_INSTANCES_STORAGE_KEY = 'frondes_trend_instances_v1';
 
 export function normalizeTrendInstance(raw: string): string {
   const normalized = normalizeInstanceUrl(raw);
