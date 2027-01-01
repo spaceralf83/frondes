@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Bookmark,
   ExternalLink,
@@ -17,8 +17,8 @@ import {
   formatRelativeTime,
   getDisplayName,
   sanitizeDisplayNameHtml,
+  sanitizeStatusContent,
   sanitizeStatusHtml,
-  stripHtml,
 } from '../utils/format';
 import {
   isTranslationSupported,
@@ -86,19 +86,27 @@ export function StatusCard({
   const [translationError, setTranslationError] = useState(false);
 
   const hasSpoiler = Boolean(target.spoiler_text?.trim());
-  const displayNameHtml = sanitizeDisplayNameHtml(
-    getDisplayName(target.account),
-    target.account.emojis,
+  const displayNameHtml = useMemo(
+    () => sanitizeDisplayNameHtml(getDisplayName(target.account), target.account.emojis),
+    [target.account],
   );
   const boosterDisplayName = isReblog ? getDisplayName(status.account) : '';
-  const boosterDisplayNameHtml = isReblog
-    ? sanitizeDisplayNameHtml(boosterDisplayName, status.account.emojis)
-    : '';
-  const contentHtml = sanitizeStatusHtml(target.content, target.emojis);
+  const boosterDisplayNameHtml = useMemo(
+    () =>
+      isReblog
+        ? sanitizeDisplayNameHtml(boosterDisplayName, status.account.emojis)
+        : '',
+    [isReblog, boosterDisplayName, status.account.emojis],
+  );
+  const sanitizedContent = useMemo(
+    () => sanitizeStatusContent(target.content, target.emojis),
+    [target.content, target.emojis],
+  );
+  const contentHtml = sanitizedContent.html;
   const targetLanguage = normalizeLanguage(document.documentElement.lang) ?? 'de';
-  const sourceLanguage = resolveSourceLanguage(
-    stripHtml(target.content),
-    target.language,
+  const sourceLanguage = useMemo(
+    () => resolveSourceLanguage(sanitizedContent.text, target.language),
+    [sanitizedContent.text, target.language],
   );
   const canTranslate =
     isTranslationSupported() &&

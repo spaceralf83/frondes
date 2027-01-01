@@ -382,11 +382,14 @@ export function Composer({
 
     const query = activeHashtag.query;
     let cancelled = false;
+    let controller: AbortController | null = null;
 
     const timer = window.setTimeout(async () => {
+      const requestController = new AbortController();
+      controller = requestController;
       setSearchingTags(true);
       try {
-        const primary = await client.searchHashtags(query, 10);
+        const primary = await client.searchHashtags(query, 10, requestController.signal);
         if (cancelled) return;
 
         let combined = primary;
@@ -395,7 +398,7 @@ export function Composer({
         if (query.length >= 4 && primary.length < 3) {
           const prefix = query.slice(0, 3);
           try {
-            const broader = await client.searchHashtags(prefix, 10);
+            const broader = await client.searchHashtags(prefix, 10, requestController.signal);
             if (!cancelled && broader.length > 0) {
               combined = [...primary, ...broader];
             }
@@ -420,6 +423,7 @@ export function Composer({
 
     return () => {
       cancelled = true;
+      controller?.abort();
       window.clearTimeout(timer);
     };
   }, [client, activeHashtag, isDismissed]);
@@ -433,11 +437,18 @@ export function Composer({
     const { query, handleQuery, serverQuery } = activeMention;
     const primaryQuery = serverQuery === '' ? handleQuery : query;
     let cancelled = false;
+    let controller: AbortController | null = null;
 
     const timer = window.setTimeout(async () => {
+      const requestController = new AbortController();
+      controller = requestController;
       setSearchingAccounts(true);
       try {
-        const primary = await client.searchAccounts(primaryQuery, 10);
+        const primary = await client.searchAccounts(
+          primaryQuery,
+          10,
+          requestController.signal,
+        );
         if (cancelled) return;
 
         let combined = primary;
@@ -445,7 +456,11 @@ export function Composer({
         // also query by handle alone so client-side ranking can filter matching servers.
         if (serverQuery && primary.length < 3 && handleQuery.length >= 1) {
           try {
-            const broader = await client.searchAccounts(handleQuery, 10);
+            const broader = await client.searchAccounts(
+              handleQuery,
+              10,
+              requestController.signal,
+            );
             if (!cancelled && broader.length > 0) {
               combined = [...primary, ...broader];
             }
@@ -470,6 +485,7 @@ export function Composer({
 
     return () => {
       cancelled = true;
+      controller?.abort();
       window.clearTimeout(timer);
     };
   }, [client, activeMention, isDismissed]);
