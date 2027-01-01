@@ -66,6 +66,37 @@ import {
   type SingleFlight,
 } from './utils/asyncGuards';
 import { removeAccountStatuses } from './utils/accountActions';
+import {
+  collectCachedMediaUrls,
+  createOutboxItem,
+  loadOfflineSettings,
+  mergeAndTrimStatuses,
+  normalizeMaxCachedStatuses,
+  removeOfflineSettings,
+  saveOfflineSettings,
+  sortOutboxItems,
+  type CachedTimeline,
+  type OfflineSettings,
+  type OutboxItem,
+  type OutboxMedia,
+} from './utils/offline';
+import {
+  addOutboxItem,
+  cacheMedia,
+  deleteOfflineAccountData,
+  deleteOutboxItem,
+  getCachedTimeline,
+  getLocalizedCachedTimeline,
+  getOutboxItems,
+  pruneMedia,
+  revokeLocalizedTimeline,
+  saveCachedTimeline,
+} from './utils/offlineDb';
+import {
+  checkInternetConnection,
+  fetchLatestStatuses,
+  publishOutboxItem,
+} from './utils/offlineSync';
 import { extractHashtagsFromStatuses } from './utils/hashtags';
 import { extractKnownAccounts } from './utils/mentions';
 import {
@@ -171,6 +202,21 @@ export function App() {
   const [sessionStore, setSessionStore] = useState<SessionStore>(() => loadSessionStore());
   const session = useMemo(() => getActiveSession(sessionStore), [sessionStore]);
   const activeSessionKey = session ? getSessionKey(session) : null;
+  const [offlineSettingsState, setOfflineSettingsState] = useState<{
+    sessionKey: string | null;
+    settings: OfflineSettings;
+  }>(() => ({
+    sessionKey: activeSessionKey,
+    settings: loadOfflineSettings(activeSessionKey),
+  }));
+  const offlineSettings =
+    offlineSettingsState.sessionKey === activeSessionKey
+      ? offlineSettingsState.settings
+      : loadOfflineSettings(activeSessionKey);
+  const offlineSettingsRef = useRef(offlineSettings);
+  useEffect(() => {
+    offlineSettingsRef.current = offlineSettings;
+  }, [offlineSettings]);
   const activeSessionKeyRef = useRef<string | null>(activeSessionKey);
   activeSessionKeyRef.current = activeSessionKey;
   const accountEpochRef = useRef(0);
@@ -179,6 +225,9 @@ export function App() {
   const notificationsRequestIdRef = useRef(0);
   const scheduledRequestIdRef = useRef(0);
   const bookmarksRequestIdRef = useRef(0);
+  const offlineLoadIdRef = useRef(0);
+  const syncInFlightRef = useRef(false);
+  const offlineObjectUrlsRef = useRef<Set<string>>(new Set());
   const oauthExchangeRef = useRef<SingleFlight<AuthSession> | null>(null);
   const getAccountRequestGuard = useCallback((key: string) => {
     const epoch = accountEpochRef.current;
@@ -225,6 +274,9 @@ export function App() {
   const [homeLoading, setHomeLoading] = useState(false);
   const [homeLoadingMore, setHomeLoadingMore] = useState(false);
   const [homeError, setHomeError] = useState<string | null>(null);
+  const [outboxItems, setOutboxItems] = useState<OutboxItem[]>([]);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
 
   // Notifications state
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -502,6 +554,15 @@ export function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [pushSentinel, updateRouteStack]);
 
+  const replaceOfflineObjectUrls = useCallback((urls: string[]) => {
+    for (const url of offlineObjectUrlsRef.current) URL.revokeObjectURL(url);
+    offlineObjectUrlsRef.current = new Set(urls);
+  }, []);
+
+  useEffect(() => {
+    return () => replaceOfflineObjectUrls([]);
+  }, [replaceOfflineObjectUrls]);
+
   const resetAccountViewState = useCallback(() => {
     accountEpochRef.current += 1;
     accountAbortRef.current?.abort();
@@ -512,6 +573,11 @@ export function App() {
     setHomeLoading(false);
     setHomeLoadingMore(false);
     setHomeError(null);
+    setOutboxItems([]);
+    setLastSyncedAt(null);
+    setSyncing(false);
+    offlineLoadIdRef.current += 1;
+    replaceOfflineObjectUrls([]);
     setNotifications([]);
     setNotifNextMaxId(null);
     setNotifLoading(false);
@@ -538,7 +604,7 @@ export function App() {
     latestNotifIdRef.current = undefined;
     lastPollAtRef.current = 0;
     resetNavigationToHome();
-  }, [resetNavigationToHome]);
+  }, [replaceOfflineObjectUrls, resetNavigationToHome]);
 
   const { canInstall, isInstalled, promptInstall } = usePwaInstall();
   const { updateReady, isUpdating, applyUpdate } = usePwaUpdate();
@@ -548,7 +614,7 @@ export function App() {
     loading: trendingLoading,
     fetchedAt: trendingFetchedAt,
     refresh: refreshTrending,
-  } = useTrending(trendInstances, Boolean(session));
+  } = useTrending(trendInstances, Boolean(session) && !offlineSettings.enabled);
 
   // Apply theme to <html> and sync PWA theme-color
   useEffect(() => {
@@ -680,7 +746,7 @@ export function App() {
   // Data loaders
   const loadHomeTimeline = useCallback(
     async (signal?: AbortSignal) => {
-      if (!client || !activeSessionKey) return;
+      if (!client || !activeSessionKey || offlineSettingsRef.current.enabled) return;
       const requestId = ++homeRequestIdRef.current;
       const isCurrentAccount = getAccountRequestGuard(activeSessionKey);
       const requestSignal = signal ?? accountAbortRef.current?.signal;
@@ -696,6 +762,7 @@ export function App() {
           requestSignal,
         );
         if (!isCurrent()) return;
+        replaceOfflineObjectUrls([]);
         setHomeStatuses(page.items);
         setPendingHomeStatuses([]);
         setHomeNextMaxId(page.nextMaxId);
@@ -708,7 +775,7 @@ export function App() {
         if (isCurrent()) setHomeLoading(false);
       }
     },
-    [client, activeSessionKey, getAccountRequestGuard],
+    [client, activeSessionKey, getAccountRequestGuard, replaceOfflineObjectUrls],
   );
 
   const handleShowNewPosts = useCallback(() => {
@@ -724,7 +791,15 @@ export function App() {
   }, []);
 
   const loadMoreHome = useCallback(async () => {
-    if (!client || !activeSessionKey || !homeNextMaxId || homeLoadingMore) return;
+    if (
+      !client ||
+      !activeSessionKey ||
+      !homeNextMaxId ||
+      homeLoadingMore ||
+      offlineSettingsRef.current.enabled
+    ) {
+      return;
+    }
     const isCurrent = getAccountRequestGuard(activeSessionKey);
     const requestSignal = accountAbortRef.current?.signal;
     if (!isCurrent() || requestSignal?.aborted) return;
@@ -753,7 +828,7 @@ export function App() {
 
   const loadNotifications = useCallback(
     async (signal?: AbortSignal) => {
-      if (!client || !activeSessionKey) return;
+      if (!client || !activeSessionKey || offlineSettingsRef.current.enabled) return;
       const requestId = ++notificationsRequestIdRef.current;
       const isCurrentAccount = getAccountRequestGuard(activeSessionKey);
       const requestSignal = signal ?? accountAbortRef.current?.signal;
@@ -818,7 +893,7 @@ export function App() {
 
   const loadScheduledStatuses = useCallback(
     async (options?: { silentUnsupported?: boolean }, signal?: AbortSignal) => {
-      if (!client || !activeSessionKey) return;
+      if (!client || !activeSessionKey || offlineSettingsRef.current.enabled) return;
       const requestId = ++scheduledRequestIdRef.current;
       const isCurrentAccount = getAccountRequestGuard(activeSessionKey);
       const requestSignal = signal ?? accountAbortRef.current?.signal;
@@ -878,6 +953,217 @@ export function App() {
     }
   }, [client, activeSessionKey, scheduledNextMaxId, scheduledLoadingMore, showToast, getAccountRequestGuard]);
 
+  const loadOfflineData = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!activeSessionKey) return;
+      const targetKey = activeSessionKey;
+      const requestId = ++offlineLoadIdRef.current;
+      const isCurrentAccount = getAccountRequestGuard(targetKey);
+      const isCurrent = () =>
+        requestId === offlineLoadIdRef.current && isCurrentAccount() && !signal?.aborted;
+      try {
+        const cached = await getCachedTimeline(targetKey);
+        if (!isCurrent()) return;
+        setHomeLoading(true);
+        setHomeError(null);
+        setScheduledError(null);
+        const statuses = mergeAndTrimStatuses(
+          [cached?.statuses || []],
+          offlineSettings.maxCachedStatuses,
+        );
+        if (cached && statuses.length !== cached.statuses.length) {
+          const trimmed: CachedTimeline = { ...cached, statuses };
+          await saveCachedTimeline(trimmed);
+          await pruneMedia(targetKey, collectCachedMediaUrls(trimmed));
+        }
+        const [localized, outbox] = await Promise.all([
+          getLocalizedCachedTimeline(targetKey),
+          getOutboxItems(targetKey),
+        ]);
+        if (!isCurrent()) {
+          revokeLocalizedTimeline(localized);
+          return;
+        }
+        replaceOfflineObjectUrls(localized?.objectUrls || []);
+        setHomeStatuses(localized?.statuses || []);
+        setPendingHomeStatuses([]);
+        setHomeNextMaxId(null);
+        setScheduledStatuses(sortScheduledStatuses(localized?.scheduledStatuses || []));
+        setScheduledNextMaxId(null);
+        setScheduledLoading(false);
+        setScheduledLoadingMore(false);
+        setOutboxItems(outbox);
+        setLastSyncedAt(localized?.updatedAt || null);
+      } catch (err) {
+        if (!isCurrent()) return;
+        setHomeError(
+          err instanceof Error
+            ? err.message
+            : 'Offline-Daten konnten nicht geladen werden.',
+        );
+      } finally {
+        if (isCurrent()) setHomeLoading(false);
+      }
+    },
+    [
+      activeSessionKey,
+      getAccountRequestGuard,
+      offlineSettings.maxCachedStatuses,
+      replaceOfflineObjectUrls,
+    ],
+  );
+
+  const handleOfflineSettingsChange = useCallback(
+    (next: OfflineSettings) => {
+      if (!activeSessionKey) return;
+      if (offlineSettingsRef.current.enabled && !next.enabled && outboxItems.length > 0) {
+        showToast('Synchronisiere oder lösche zuerst die Beiträge im Postausgang.');
+        return;
+      }
+      const settings: OfflineSettings = {
+        enabled: next.enabled,
+        maxCachedStatuses: normalizeMaxCachedStatuses(next.maxCachedStatuses),
+      };
+      try {
+        saveOfflineSettings(activeSessionKey, settings);
+        offlineSettingsRef.current = settings;
+        accountAbortRef.current?.abort();
+        setOfflineSettingsState({ sessionKey: activeSessionKey, settings });
+        setComposeModalOpen(false);
+        setReplyTarget(null);
+        setEditTarget(null);
+        setEditScheduledTarget(null);
+      } catch {
+        showToast('Offline-Einstellung konnte nicht gespeichert werden.');
+      }
+    },
+    [activeSessionKey, outboxItems.length, showToast],
+  );
+
+  const handleSync = useCallback(async () => {
+    if (
+      !client ||
+      !activeSessionKey ||
+      !offlineSettingsRef.current.enabled ||
+      syncInFlightRef.current
+    ) {
+      return;
+    }
+    const targetKey = activeSessionKey;
+    const maxCachedStatuses = offlineSettingsRef.current.maxCachedStatuses;
+    const isCurrentAccount = getAccountRequestGuard(targetKey);
+    const requestSignal = accountAbortRef.current?.signal;
+    const isCurrent = () => isCurrentAccount() && !requestSignal?.aborted;
+    let sentCount = 0;
+    let syncError: string | null = null;
+    const appendSyncError = (message: string) => {
+      syncError = syncError ? `${syncError} ${message}` : message;
+    };
+    syncInFlightRef.current = true;
+    setSyncing(true);
+    setHomeError(null);
+    setScheduledError(null);
+
+    try {
+      await checkInternetConnection(client);
+      if (!isCurrent()) return;
+
+      const pending = sortOutboxItems(await getOutboxItems(targetKey), true);
+      const published: Status[] = [];
+      for (const item of pending) {
+        if (!isCurrent()) return;
+        try {
+          const created = await publishOutboxItem(client, item);
+          published.push(created);
+          sentCount += 1;
+          await deleteOutboxItem(item.id);
+          if (!isCurrent()) return;
+          setOutboxItems((prev) => prev.filter((entry) => entry.id !== item.id));
+        } catch (err) {
+          appendSyncError(
+            err instanceof Error
+              ? `Postausgang: ${err.message}`
+              : 'Ein Beitrag aus dem Postausgang konnte nicht gesendet werden.',
+          );
+          break;
+        }
+      }
+
+      const cached = await getCachedTimeline(targetKey);
+      if (!isCurrent()) return;
+      let latest: Status[] = [];
+      try {
+        latest = await fetchLatestStatuses(client, maxCachedStatuses, requestSignal);
+      } catch (err) {
+        if (!isCurrent()) return;
+        appendSyncError(
+          err instanceof Error
+            ? `Timeline: ${err.message}`
+            : 'Die neuesten Beiträge konnten nicht geladen werden.',
+        );
+      }
+
+      let scheduledStatuses = cached?.scheduledStatuses || [];
+      try {
+        const scheduledPage = await client.getScheduledStatuses(
+          undefined,
+          100,
+          requestSignal,
+        );
+        scheduledStatuses = sortScheduledStatuses(scheduledPage.items);
+      } catch (err) {
+        if (!isCurrent()) return;
+        if (err instanceof MastodonApiError && (err.status === 404 || err.status === 501)) {
+          scheduledStatuses = [];
+        } else {
+          appendSyncError('Geplante Beiträge konnten nicht aktualisiert werden.');
+        }
+      }
+
+      const timeline: CachedTimeline = {
+        sessionKey: targetKey,
+        statuses: mergeAndTrimStatuses(
+          [published, latest, cached?.statuses || []],
+          maxCachedStatuses,
+        ),
+        scheduledStatuses,
+        updatedAt: new Date().toISOString(),
+      };
+      await saveCachedTimeline(timeline);
+      const mediaResult = await cacheMedia(
+        targetKey,
+        collectCachedMediaUrls(timeline),
+        requestSignal,
+      );
+      await pruneMedia(targetKey, collectCachedMediaUrls(timeline));
+      if (!isCurrent()) return;
+      if (mediaResult.failed.length > 0) {
+        appendSyncError(`${mediaResult.failed.length} Medien konnten nicht gecacht werden.`);
+      }
+
+      await loadOfflineData(requestSignal);
+      if (!isCurrent()) return;
+      if (syncError) {
+        setHomeError(syncError);
+        setScheduledError(syncError);
+        showToast(syncError);
+      } else {
+        showToast(
+          `Sync abgeschlossen · ${sentCount} gesendet · ${timeline.statuses.length} Beiträge gecacht`,
+        );
+      }
+    } catch (err) {
+      if (!isCurrent()) return;
+      const message = err instanceof Error ? err.message : 'Sync fehlgeschlagen.';
+      setHomeError(message);
+      setScheduledError(message);
+      showToast(message);
+    } finally {
+      syncInFlightRef.current = false;
+      setSyncing(false);
+    }
+  }, [client, activeSessionKey, getAccountRequestGuard, loadOfflineData, showToast]);
+
   // Initial load on login / account switch
   useEffect(() => {
     if (!client || !activeSessionKey) return;
@@ -887,6 +1173,14 @@ export function App() {
     const controller = new AbortController();
     accountAbortRef.current?.abort();
     accountAbortRef.current = controller;
+    if (offlineSettings.enabled) {
+      void loadOfflineData(controller.signal);
+      return () => {
+        cancelled = true;
+        controller.abort();
+        if (accountAbortRef.current === controller) accountAbortRef.current = null;
+      };
+    }
     void loadHomeTimeline(controller.signal);
     void loadNotifications(controller.signal);
     void loadScheduledStatuses({ silentUnsupported: true }, controller.signal);
@@ -914,7 +1208,16 @@ export function App() {
       controller.abort();
       if (accountAbortRef.current === controller) accountAbortRef.current = null;
     };
-  }, [client, activeSessionKey, loadHomeTimeline, loadNotifications, loadScheduledStatuses, getAccountRequestGuard]);
+  }, [
+    client,
+    activeSessionKey,
+    loadHomeTimeline,
+    loadNotifications,
+    loadScheduledStatuses,
+    loadOfflineData,
+    offlineSettings.enabled,
+    getAccountRequestGuard,
+  ]);
 
   useEffect(() => {
     if (currentRoute.view !== 'notifications' || !notificationReadKey) return;
@@ -934,7 +1237,7 @@ export function App() {
 
   // Tab-aware background polling (every 60s, paused when tab is hidden)
   useEffect(() => {
-    if (!client || client.isDemo) return;
+    if (!client || client.isDemo || offlineSettings.enabled) return;
 
     const POLL_INTERVAL_MS = 60_000;
     const MIN_VISIBILITY_GAP_MS = 30_000;
@@ -1005,7 +1308,7 @@ export function App() {
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [client]);
+  }, [client, offlineSettings.enabled]);
 
   // Relationships
   const ensureRelationships = useCallback(
@@ -1132,9 +1435,39 @@ export function App() {
 
   // Status actions (Create, Reply, Schedule, Like, Boost, Delete)
   const handleCreateStatus = useCallback(
-    async (payload: CreateStatusPayload): Promise<CreateStatusResult> => {
+    async (
+      payload: CreateStatusPayload,
+      meta: ComposerSubmitMeta,
+    ): Promise<CreateStatusResult | null> => {
       if (!client || !activeSessionKey) throw new Error('Nicht angemeldet');
       const isCurrent = getAccountRequestGuard(activeSessionKey);
+      if (offlineSettingsRef.current.enabled) {
+        const media: OutboxMedia[] = meta.attachments.map((entry, index) => {
+          if (entry.source === 'offline') {
+            return {
+              kind: 'new',
+              id: `${Date.now()}-${index}-${Math.random().toString(36).slice(2)}`,
+              name: entry.file.name,
+              mimeType: entry.file.type,
+              blob: entry.file,
+              description: entry.description,
+            };
+          }
+          return {
+            kind: 'existing',
+            mediaId: entry.source === 'existing' ? entry.media.id : entry.mediaId,
+          };
+        });
+        const item = createOutboxItem(activeSessionKey, payload, media);
+        await addOutboxItem(item);
+        if (!isCurrent()) return null;
+        setOutboxItems((prev) =>
+          sortOutboxItems([item, ...prev.filter((entry) => entry.id !== item.id)]),
+        );
+        showToast('Beitrag im Postausgang gespeichert');
+        return null;
+      }
+
       const created = await client.createStatus(payload);
       if (!isCurrent()) return created;
       if (isScheduledStatus(created)) {
@@ -1159,6 +1492,22 @@ export function App() {
       return created;
     },
     [client, activeSessionKey, showToast, getAccountRequestGuard],
+  );
+
+  const handleDeleteOutbox = useCallback(
+    async (id: string) => {
+      if (!activeSessionKey) return;
+      const isCurrent = getAccountRequestGuard(activeSessionKey);
+      try {
+        await deleteOutboxItem(id);
+        if (!isCurrent()) return;
+        setOutboxItems((prev) => prev.filter((item) => item.id !== id));
+        showToast('Beitrag aus dem Postausgang gelöscht');
+      } catch {
+        showToast('Postausgang-Eintrag konnte nicht gelöscht werden.');
+      }
+    },
+    [activeSessionKey, getAccountRequestGuard, showToast],
   );
 
   const openNewCompose = useCallback(() => {
@@ -1278,13 +1627,15 @@ export function App() {
       for (const entry of meta.attachments) {
         if (entry.source === 'new') {
           finalMediaIds.push(entry.mediaId);
-        } else {
+        } else if (entry.source === 'existing') {
           const file = await fetchMediaAsFile(entry.media);
           const uploaded = await client.uploadMedia(
             file,
             entry.description.trim() || undefined,
           );
           finalMediaIds.push(uploaded.id);
+        } else {
+          throw new Error('Offline-Entwürfe können nur über den Postausgang gesendet werden.');
         }
       }
 
@@ -1359,7 +1710,7 @@ export function App() {
 
   const loadBookmarks = useCallback(
     async (signal?: AbortSignal) => {
-      if (!client || !activeSessionKey) return;
+      if (!client || !activeSessionKey || offlineSettingsRef.current.enabled) return;
       const requestId = ++bookmarksRequestIdRef.current;
       const isCurrentAccount = getAccountRequestGuard(activeSessionKey);
       const requestSignal = signal ?? accountAbortRef.current?.signal;
@@ -1647,6 +1998,8 @@ export function App() {
       if (wasActive) {
         resetAccountViewState();
       }
+      removeOfflineSettings(key);
+      void deleteOfflineAccountData(key).catch(() => {});
       void revokeSession(target);
       if (nextStore.sessions.length > 0) {
         const nextActive = getActiveSession(nextStore);
@@ -1716,6 +2069,8 @@ export function App() {
 
   const currentUser = session.account;
   const maxCharacters = instanceInfo?.maxCharacters || 500;
+  const scheduledBadgeCount =
+    scheduledStatuses.length + (offlineSettings.enabled ? outboxItems.length : 0);
   const hasDemoSession = sessionStore.sessions.some((item) => item.isDemo);
   const mobileAccountTrigger = (
     <MobileAccountButton
@@ -1831,22 +2186,28 @@ export function App() {
               className={`nav-item ${currentRoute.view === 'scheduled' ? 'active' : ''}`}
               onClick={() => {
                 navigateRoot({ view: 'scheduled' });
-                void loadScheduledStatuses();
+                if (!offlineSettings.enabled) void loadScheduledStatuses();
               }}
-              aria-label={`Geplante Beiträge${scheduledStatuses.length > 0 ? `, ${scheduledStatuses.length} geplant` : ''}`}
+              aria-label={
+                offlineSettings.enabled
+                  ? `Postausgang und geplante Beiträge${scheduledBadgeCount > 0 ? `, ${scheduledBadgeCount} Einträge` : ''}`
+                  : `Geplante Beiträge${scheduledBadgeCount > 0 ? `, ${scheduledBadgeCount} geplant` : ''}`
+              }
             >
               <span className="nav-icon-wrap">
                 <CalendarClock
                   size={24}
                   strokeWidth={currentRoute.view === 'scheduled' ? 2.5 : 1.9}
                 />
-                {scheduledStatuses.length > 0 && (
+                {scheduledBadgeCount > 0 && (
                   <span className="nav-unread-badge" aria-hidden="true">
-                    {scheduledStatuses.length > 99 ? '99+' : scheduledStatuses.length}
+                    {scheduledBadgeCount > 99 ? '99+' : scheduledBadgeCount}
                   </span>
                 )}
               </span>
-              <span className="nav-label">Geplant</span>
+              <span className="nav-label">
+                {offlineSettings.enabled ? 'Postausgang' : 'Geplant'}
+              </span>
             </button>
 
             <button
@@ -1923,22 +2284,27 @@ export function App() {
             maxCharacters={maxCharacters}
             knownHashtags={knownHashtags}
             knownAccounts={knownAccounts}
+            offlineEnabled={offlineSettings.enabled}
+            outboxCount={outboxItems.length}
+            lastSyncedAt={lastSyncedAt}
+            syncing={syncing}
+            onSync={() => void handleSync()}
             statuses={homeStatuses}
             pendingNewCount={pendingHomeStatuses.length}
             loading={homeLoading}
             loadingMore={homeLoadingMore}
-            hasMore={Boolean(homeNextMaxId)}
+            hasMore={!offlineSettings.enabled && Boolean(homeNextMaxId)}
             error={homeError}
             onShowNewPosts={handleShowNewPosts}
             onLoadMore={() => void loadMoreHome()}
-            onCreatePost={async (payload) => {
-              await handleCreateStatus(payload);
+            onCreatePost={async (payload, meta) => {
+              await handleCreateStatus(payload, meta);
             }}
             onReply={openReplyModal}
             onToggleLike={handleToggleLike}
             onToggleBoost={handleToggleBoost}
             onToggleBookmark={handleToggleBookmark}
-            onEdit={openEditStatusModal}
+            onEdit={offlineSettings.enabled ? undefined : openEditStatusModal}
             onDelete={handleDeleteStatus}
             onOpenThread={(st) => pushRoute({ view: 'thread', status: st })}
             onSelectAccount={(acc) => pushRoute({ view: 'profile', account: acc })}
@@ -1980,6 +2346,10 @@ export function App() {
             onReauthenticate={handleReauthenticateCurrent}
             theme={theme}
             onThemeChange={setTheme}
+            offlineSettings={offlineSettings}
+            onOfflineSettingsChange={handleOfflineSettingsChange}
+            cachedStatusCount={homeStatuses.length}
+            outboxCount={outboxItems.length}
             trendInstances={trendInstances}
             onTrendInstancesChange={handleTrendInstancesChange}
             canInstall={canInstall}
@@ -2025,7 +2395,7 @@ export function App() {
             onToggleLike={handleToggleLike}
             onToggleBoost={handleToggleBoost}
             onToggleBookmark={handleToggleBookmark}
-            onEdit={openEditStatusModal}
+            onEdit={offlineSettings.enabled ? undefined : openEditStatusModal}
             onDelete={handleDeleteStatus}
             onOpenThread={(st) => pushRoute({ view: 'thread', status: st })}
             onSelectAccount={(acc) => pushRoute({ view: 'profile', account: acc })}
@@ -2041,6 +2411,13 @@ export function App() {
             hasMore={Boolean(scheduledNextMaxId)}
             error={scheduledError}
             headerLeftSlot={mobileAccountTrigger}
+            offlineEnabled={offlineSettings.enabled}
+            outboxItems={outboxItems}
+            cachedStatusCount={homeStatuses.length}
+            lastSyncedAt={lastSyncedAt}
+            syncing={syncing}
+            onSync={() => void handleSync()}
+            onDeleteOutbox={handleDeleteOutbox}
             onRefresh={() => void loadScheduledStatuses()}
             onLoadMore={() => void loadMoreScheduledStatuses()}
             onEdit={openEditScheduledModal}
@@ -2093,7 +2470,7 @@ export function App() {
             onToggleLike={handleToggleLike}
             onToggleBoost={handleToggleBoost}
             onToggleBookmark={handleToggleBookmark}
-            onEdit={openEditStatusModal}
+            onEdit={offlineSettings.enabled ? undefined : openEditStatusModal}
             lastEditedStatus={lastEditedStatus}
             onDelete={handleDeleteStatus}
             onOpenThread={(st) => pushRoute({ view: 'thread', status: st })}
@@ -2126,12 +2503,13 @@ export function App() {
             maxCharacters={maxCharacters}
             knownHashtags={knownHashtags}
             knownAccounts={knownAccounts}
+            offlineMode={offlineSettings.enabled}
             onBack={goBack}
             onReplySubmit={handleCreateStatus}
             onToggleLike={handleToggleLike}
             onToggleBoost={handleToggleBoost}
             onToggleBookmark={handleToggleBookmark}
-            onEdit={openEditStatusModal}
+            onEdit={offlineSettings.enabled ? undefined : openEditStatusModal}
             lastEditedStatus={lastEditedStatus}
             onDelete={handleDeleteStatus}
             onOpenThread={(st) => pushRoute({ view: 'thread', status: st })}
@@ -2221,15 +2599,19 @@ export function App() {
           className={`mobile-nav-btn ${currentRoute.view === 'scheduled' ? 'active' : ''}`}
           onClick={() => {
             navigateRoot({ view: 'scheduled' });
-            void loadScheduledStatuses();
+            if (!offlineSettings.enabled) void loadScheduledStatuses();
           }}
-          aria-label={`Geplante Beiträge${scheduledStatuses.length > 0 ? `, ${scheduledStatuses.length} geplant` : ''}`}
+          aria-label={
+            offlineSettings.enabled
+              ? `Postausgang und geplante Beiträge${scheduledBadgeCount > 0 ? `, ${scheduledBadgeCount} Einträge` : ''}`
+              : `Geplante Beiträge${scheduledBadgeCount > 0 ? `, ${scheduledBadgeCount} geplant` : ''}`
+          }
         >
           <span className="nav-icon-wrap">
             <CalendarClock size={24} />
-            {scheduledStatuses.length > 0 && (
+            {scheduledBadgeCount > 0 && (
               <span className="nav-unread-badge" aria-hidden="true">
-                {scheduledStatuses.length > 99 ? '99+' : scheduledStatuses.length}
+                {scheduledBadgeCount > 99 ? '99+' : scheduledBadgeCount}
               </span>
             )}
           </span>
@@ -2276,6 +2658,7 @@ export function App() {
           maxCharacters={maxCharacters}
           knownHashtags={knownHashtags}
           knownAccounts={knownAccounts}
+          offlineMode={offlineSettings.enabled}
           replyTo={replyTarget}
           editStatus={editTarget}
           editScheduledStatus={editScheduledTarget}
@@ -2285,8 +2668,8 @@ export function App() {
             setEditTarget(null);
             setEditScheduledTarget(null);
           }}
-          onSubmit={async (payload) => {
-            await handleCreateStatus(payload);
+          onSubmit={async (payload, meta) => {
+            await handleCreateStatus(payload, meta);
           }}
           onSubmitEditStatus={handleEditStatus}
           onSubmitEditScheduled={handleEditScheduledStatus}

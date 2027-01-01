@@ -23,7 +23,7 @@ test('filterAllowedClasses keeps only Mastodon microformat classes', () => {
   assert.equal(filterAllowedClasses(undefined), '');
 });
 
-test('getSafeEmojiUrl only allows https (and http on loopback)', () => {
+test('getSafeEmojiUrl allows https, loopback http and safe offline blob URLs', () => {
   assert.equal(
     getSafeEmojiUrl('https://files.example.org/emoji/blobcat.png'),
     'https://files.example.org/emoji/blobcat.png',
@@ -31,7 +31,13 @@ test('getSafeEmojiUrl only allows https (and http on loopback)', () => {
   assert.equal(getSafeEmojiUrl('  https://a.example/x.png  '), 'https://a.example/x.png');
   assert.equal(getSafeEmojiUrl('http://localhost:8080/e.png'), 'http://localhost:8080/e.png');
   assert.equal(getSafeEmojiUrl('http://127.0.0.1/e.png'), 'http://127.0.0.1/e.png');
+  assert.equal(
+    getSafeEmojiUrl('blob:https://frondes.example/8f43fe4d-52f4-4f36-9c48-c28f37f62c38'),
+    'blob:https://frondes.example/8f43fe4d-52f4-4f36-9c48-c28f37f62c38',
+  );
 
+  assert.equal(getSafeEmojiUrl('blob:javascript:alert(1)'), null);
+  assert.equal(getSafeEmojiUrl('blob:data:image/svg+xml,<svg onload=alert(1)>'), null);
   assert.equal(getSafeEmojiUrl('http://tracker.example/e.png'), null);
   assert.equal(getSafeEmojiUrl('javascript:alert(1)'), null);
   assert.equal(getSafeEmojiUrl('data:image/svg+xml,<svg onload=alert(1)>'), null);

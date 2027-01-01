@@ -85,6 +85,7 @@ export interface ComposerSubmitMeta {
   attachments: Array<
     | { source: 'existing'; media: MediaAttachment; description: string }
     | { source: 'new'; mediaId: string }
+    | { source: 'offline'; file: File; description: string }
   >;
 }
 
@@ -101,6 +102,7 @@ interface ComposerProps {
   initialScheduledAt?: string | null;
   initialMedia?: MediaAttachment[];
   allowSchedule?: boolean;
+  offlineMode?: boolean;
   allowVisibilityChange?: boolean;
   resetOnSubmit?: boolean;
   placeholder?: string;
@@ -151,6 +153,7 @@ export function Composer({
   initialScheduledAt,
   initialMedia = [],
   allowSchedule = true,
+  offlineMode = false,
   allowVisibilityChange = true,
   resetOnSubmit = true,
   placeholder = 'Was passiert gerade?',
@@ -175,7 +178,7 @@ export function Composer({
     initialVisibility || replyTo?.visibility || 'public',
   );
   const [showSchedule, setShowSchedule] = useState(
-    Boolean(allowSchedule && initialScheduledAt),
+    Boolean(allowSchedule && !offlineMode && initialScheduledAt),
   );
   const [scheduledInput, setScheduledInput] = useState(() => {
     if (!allowSchedule || !initialScheduledAt) return '';
@@ -376,7 +379,7 @@ export function Composer({
 
   // Query server for similar existing hashtags when user types a hashtag
   useEffect(() => {
-    if (!client || !activeHashtag || isDismissed) {
+    if (offlineMode || !client || !activeHashtag || isDismissed) {
       return;
     }
 
@@ -426,11 +429,11 @@ export function Composer({
       controller?.abort();
       window.clearTimeout(timer);
     };
-  }, [client, activeHashtag, isDismissed]);
+  }, [client, activeHashtag, isDismissed, offlineMode]);
 
   // Query server for known accounts when user types @HANDLE or @HANDLE@SERVERNAME
   useEffect(() => {
-    if (!client || !activeMention || isDismissed) {
+    if (offlineMode || !client || !activeMention || isDismissed) {
       return;
     }
 
@@ -488,30 +491,32 @@ export function Composer({
       controller?.abort();
       window.clearTimeout(timer);
     };
-  }, [client, activeMention, isDismissed]);
+  }, [client, activeMention, isDismissed, offlineMode]);
 
   const hashtagSuggestions: RankedHashtag[] = useMemo(() => {
     if (!activeHashtag || isDismissed) return [];
-    const candidates = [...remoteTags, ...knownHashtags];
+    const candidates = [...(offlineMode ? [] : remoteTags), ...knownHashtags];
     return rankSimilarHashtags(activeHashtag.query, candidates, 6);
-  }, [activeHashtag, isDismissed, remoteTags, knownHashtags]);
+  }, [activeHashtag, isDismissed, remoteTags, knownHashtags, offlineMode]);
 
   const mentionSuggestions: RankedMentionAccount[] = useMemo(() => {
     if (!activeMention || isDismissed) return [];
     const candidates = [
-      ...remoteAccounts,
+      ...(offlineMode ? [] : remoteAccounts),
       ...knownAccounts,
       ...(replyTo ? [replyTo.account] : []),
     ];
     return rankMentionAccounts(activeMention.query, candidates, 6);
-  }, [activeMention, isDismissed, remoteAccounts, knownAccounts, replyTo]);
+  }, [activeMention, isDismissed, remoteAccounts, knownAccounts, replyTo, offlineMode]);
 
   const showHashtagPopover =
-    Boolean(activeHashtag) && !isDismissed && (hashtagSuggestions.length > 0 || searchingTags);
+    Boolean(activeHashtag) &&
+    !isDismissed &&
+    (hashtagSuggestions.length > 0 || (!offlineMode && searchingTags));
   const showMentionPopover =
     Boolean(activeMention) &&
     !isDismissed &&
-    (mentionSuggestions.length > 0 || searchingAccounts);
+    (mentionSuggestions.length > 0 || (!offlineMode && searchingAccounts));
   const showSuggestionsPopover = showHashtagPopover || showMentionPopover;
 
   const activeSuggestionCount = showHashtagPopover
@@ -671,11 +676,12 @@ export function Composer({
     });
   }
 
-  const scheduleValidation = showSchedule ? validateScheduledAt(scheduledInput) : null;
+  const scheduleValidation =
+    showSchedule && !offlineMode ? validateScheduledAt(scheduledInput) : null;
   const minScheduledInput = showSchedule ? toLocalDateTimeInputValue(getMinScheduledDate()) : '';
 
   function handleToggleSchedule() {
-    if (!allowSchedule) return;
+    if (!allowSchedule || offlineMode) return;
     setShowSchedule((prev) => {
       const next = !prev;
       if (next && !scheduledInput) {
@@ -690,7 +696,7 @@ export function Composer({
   }
 
   function applySchedulePreset(date: Date) {
-    if (!allowSchedule) return;
+    if (!allowSchedule || offlineMode) return;
     setShowSchedule(true);
     setScheduledInput(toLocalDateTimeInputValue(date));
     setError(null);
@@ -712,7 +718,7 @@ export function Composer({
     if (isEmpty || isOver || submitting) return;
 
     let scheduledAtIso: string | undefined;
-    if (allowSchedule && showSchedule) {
+    if (allowSchedule && showSchedule && !offlineMode) {
       const liveValidation = validateScheduledAt(scheduledInput);
       if (!liveValidation.valid) {
         setError(liveValidation.error);
@@ -725,7 +731,7 @@ export function Composer({
     setError(null);
     try {
       const hasNewFiles = attachments.some((item) => item.source === 'new');
-      if (hasNewFiles && !client) {
+      if (hasNewFiles && !client && !offlineMode) {
         throw new Error('Medien-Upload ist derzeit nicht verfügbar.');
       }
 
@@ -733,7 +739,7 @@ export function Composer({
       const existingForAttributes: Array<{ id: string; description: string }> = [];
       const submittedAttachments: ComposerSubmitMeta['attachments'] = [];
 
-      if (hasNewFiles) {
+      if (hasNewFiles && !offlineMode) {
         setUploadingMedia(true);
       }
 
@@ -750,6 +756,14 @@ export function Composer({
             description: item.description,
           });
         } else {
+          if (offlineMode) {
+            submittedAttachments.push({
+              source: 'offline',
+              file: item.file,
+              description: item.description,
+            });
+            continue;
+          }
           const uploaded = await client!.uploadMedia(
             item.file,
             item.description.trim() || undefined,
@@ -1120,7 +1134,7 @@ export function Composer({
           </div>
         )}
 
-        {allowSchedule && showSchedule && (
+        {allowSchedule && showSchedule && !offlineMode && (
           <div className="composer-schedule-panel" aria-label="Zeitgesteuerte Veröffentlichung">
             <div className="composer-schedule-header">
               <span className="composer-schedule-title">
@@ -1219,7 +1233,7 @@ export function Composer({
               type="button"
               className={`composer-tool-btn ${attachments.length > 0 ? 'active' : ''}`}
               onClick={() => fileInputRef.current?.click()}
-              disabled={!client || submitting || attachments.length >= MAX_ATTACHMENTS}
+              disabled={(!client && !offlineMode) || submitting || attachments.length >= MAX_ATTACHMENTS}
               title={
                 attachments.length >= MAX_ATTACHMENTS
                   ? `Maximal ${MAX_ATTACHMENTS} Anhänge erreicht`
@@ -1245,7 +1259,7 @@ export function Composer({
               <span>CW</span>
             </button>
 
-            {allowSchedule && (
+            {allowSchedule && !offlineMode && (
               <button
                 type="button"
                 className={`composer-tool-btn ${showSchedule ? 'active' : ''}`}
@@ -1288,13 +1302,24 @@ export function Composer({
                 isEmpty ||
                 isOver ||
                 submitting ||
-                Boolean(allowSchedule && showSchedule && scheduleValidation && !scheduleValidation.valid)
+                Boolean(
+                  allowSchedule &&
+                    !offlineMode &&
+                    showSchedule &&
+                    scheduleValidation &&
+                    !scheduleValidation.valid,
+                )
               }
             >
               {submitting ? (
                 <>
                   <span className="spinner" style={{ width: 15, height: 15, borderWidth: 2 }} />
                   {uploadingMedia && <span>Lädt hoch…</span>}
+                </>
+              ) : offlineMode ? (
+                <>
+                  <Send size={14} />
+                  <span>In den Postausgang</span>
                 </>
               ) : allowSchedule && showSchedule ? (
                 <>

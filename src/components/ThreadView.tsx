@@ -14,7 +14,7 @@ import {
   buildOptimisticThreadContext,
   computeComposerRevealScrollDelta,
 } from '../utils/threadTransition';
-import { Composer } from './Composer';
+import { Composer, type ComposerSubmitMeta } from './Composer';
 import { StatusCard } from './StatusCard';
 
 interface ThreadViewProps {
@@ -24,8 +24,12 @@ interface ThreadViewProps {
   maxCharacters: number;
   knownHashtags: StatusTag[];
   knownAccounts: Account[];
+  offlineMode?: boolean;
   onBack: () => void;
-  onReplySubmit: (payload: CreateStatusPayload) => Promise<CreateStatusResult>;
+  onReplySubmit: (
+    payload: CreateStatusPayload,
+    meta: ComposerSubmitMeta,
+  ) => Promise<CreateStatusResult | null>;
   onToggleLike: (status: Status) => Promise<void>;
   onToggleBoost: (status: Status) => Promise<void>;
   onToggleBookmark: (status: Status) => Promise<void>;
@@ -69,6 +73,7 @@ export function ThreadView({
   maxCharacters,
   knownHashtags,
   knownAccounts,
+  offlineMode = false,
   onBack,
   onReplySubmit,
   onToggleLike,
@@ -201,6 +206,13 @@ export function ThreadView({
       }
     }
 
+    if (offlineMode) {
+      setFocalStatus(initialStatus);
+      setLoading(false);
+      setRefreshingContext(false);
+      return;
+    }
+
     let cancelled = false;
     async function load() {
       if (!isInThreadTransition) {
@@ -241,7 +253,7 @@ export function ThreadView({
     return () => {
       cancelled = true;
     };
-  }, [client, initialStatus, applyOptimisticFocus]);
+  }, [client, initialStatus, applyOptimisticFocus, offlineMode]);
 
   // Smoothly anchor the tapped post and FLIP-animate the inline Compose bar to it.
   useLayoutEffect(() => {
@@ -557,11 +569,13 @@ export function ThreadView({
           knownHashtags={knownHashtags}
           knownAccounts={threadKnownAccounts}
           replyTo={focalStatus}
+          offlineMode={offlineMode}
+          allowSchedule={!offlineMode}
           placeholder="Deine Antwort posten…"
           submitLabel="Antworten"
-          onSubmit={async (payload) => {
-            const created = await onReplySubmit(payload);
-            if (!isScheduledStatus(created)) {
+          onSubmit={async (payload, meta) => {
+            const created = await onReplySubmit(payload, meta);
+            if (created && !isScheduledStatus(created)) {
               setDescendants((prev) => [...prev, created]);
               setFocalStatus((prev) => ({
                 ...prev,

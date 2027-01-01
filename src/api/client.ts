@@ -558,6 +558,9 @@ export class MastodonClient implements FediverseClient {
   async createStatus(payload: CreateStatusPayload): Promise<CreateStatusResult> {
     const { data } = await this.request<CreateStatusResult>('/api/v1/statuses', {
       method: 'POST',
+      headers: payload.idempotencyKey
+        ? { 'Idempotency-Key': payload.idempotencyKey }
+        : undefined,
       body: JSON.stringify({
         status: payload.status,
         in_reply_to_id: payload.in_reply_to_id || undefined,

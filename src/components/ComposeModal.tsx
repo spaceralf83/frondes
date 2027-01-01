@@ -18,11 +18,12 @@ interface ComposeModalProps {
   maxCharacters: number;
   knownHashtags: StatusTag[];
   knownAccounts: Account[];
+  offlineMode?: boolean;
   replyTo?: Status | null;
   editStatus?: Status | null;
   editScheduledStatus?: ScheduledStatus | null;
   onClose: () => void;
-  onSubmit: (payload: CreateStatusPayload) => Promise<void>;
+  onSubmit: (payload: CreateStatusPayload, meta: ComposerSubmitMeta) => Promise<void>;
   onSubmitEditStatus?: (
     target: Status,
     payload: CreateStatusPayload,
@@ -41,6 +42,7 @@ export function ComposeModal({
   maxCharacters,
   knownHashtags,
   knownAccounts,
+  offlineMode = false,
   replyTo,
   editStatus,
   editScheduledStatus,
@@ -216,12 +218,14 @@ export function ComposeModal({
             knownHashtags={knownHashtags}
             knownAccounts={knownAccounts}
             replyTo={replyTo}
+            offlineMode={offlineMode}
+            allowSchedule={!offlineMode}
             placeholder={replyTo ? 'Deine Antwort posten…' : 'Was passiert gerade?'}
             submitLabel={replyTo ? 'Antworten' : 'Posten'}
             autoFocus
             constrainHeight
-            onSubmit={async (payload) => {
-              await onSubmit(payload);
+            onSubmit={async (payload, meta) => {
+              await onSubmit(payload, meta);
               onClose();
             }}
           />

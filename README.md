@@ -17,6 +17,7 @@ Frondes ist ein unabhängiges Projekt. Es besteht keine offizielle Verbindung zu
 - **Native Push-Benachrichtigungen** für installierte PWAs über Web Push, inklusive Direktöffnung der Mitteilungen.
 - **Suche & Follow/Unfollow**: Live-Suche nach lokalen und Remote-Accounts (`@user@server`, `resolve=true`) sowie Beiträgen mit direktem Folgen/Entfolgen.
 - **Interaktionen**: Posts und Replies verfassen (inkl. Sichtbarkeit & CW), Beiträge liken (Favourite), boosten (Reblog), löschen sowie Thread- und Profilansicht.
+- **Offline-Modus** mit einstellbarem Beitrags- und Medien-Cache, persistentem Postausgang und manuellem Sync.
 - **Responsives Design**: 3-Spalten-Desktop-Layout, responsive Tablet/Mobile-Navigation, Farbschemata (*Hellgrün*, *Dunkelgrün*).
 
 ## Lokal starten
@@ -50,6 +51,14 @@ In der Desktop-Ansicht zeigt die Karte unter den Serverinformationen die fünf n
 Dabei werden die Suchtreffer der eigenen Instanz zuerst auf Accounts eingegrenzt, denen du folgst. Das ist eine Filterung der gelieferten Suchtreffer, keine vollständige Durchsuchung der Historie aller gefolgten Accounts. Gibt es keine passenden Treffer, fragt Frondes zusätzlich die öffentlichen Tag-Timelines (`/api/v1/timelines/tag/:hashtag`) der anderen Trend-Quellserver ab. Die Ergebnisse werden dedupliziert und chronologisch zusammengeführt.
 
 Externe Beiträge sind read-only und mit **„vom Quellserver“** sowie einem Link zum Original gekennzeichnet. Like, Boost, Reply und Lesezeichen werden für diese fremden Status-IDs nicht angeboten. Voraussetzung ist, dass der jeweilige Quellserver die Tag-Timeline öffentlich und per CORS freigibt.
+
+## Offline-Modus
+
+Unter **Einstellungen → Offline** lässt sich der Offline-Modus pro Account aktivieren und die maximale Zahl lokal gespeicherter Beiträge auf 1–500 festlegen. Nach der Aktivierung lädt Frondes die Timeline zunächst ausschließlich aus IndexedDB; automatische Timeline-Abrufe und Polling sind deaktiviert. Ein einmaliger manueller **Sync** ist nötig, um den Cache zu füllen oder zu aktualisieren.
+
+Der Sync prüft zuerst `navigator.onLine` und ruft anschließend die Instanzinformationen als reale Verbindungsprobe ab. Erst danach werden Postausgang und Timeline verarbeitet. Neue Offline-Beiträge erscheinen unter **Geplant & Postausgang** und werden beim Sync in ihrer ursprünglichen Reihenfolge veröffentlicht. Neue Medien werden dafür zuerst hochgeladen; ein stabiler Idempotency-Key verhindert doppelte Beiträge bei einem wiederholten Sync.
+
+Timeline-Beiträge, geplante Beiträge, Medienanhänge, Avatare, Header und Custom Emoji werden accountbezogen in IndexedDB gespeichert. Beim Sync werden die neuesten Beiträge geladen und anschließend die ältesten Einträge über dem konfigurierten Limit sowie nicht mehr referenzierte Mediendateien entfernt. Der Postausgang und seine lokalen Mediendateien bleiben auch über einen Browser-Neustart hinweg erhalten und werden niemals automatisch gesendet. Zum Deaktivieren des Offline-Modus muss er zuerst synchronisiert oder geleert werden.
 
 ## Push-Benachrichtigungen
 
