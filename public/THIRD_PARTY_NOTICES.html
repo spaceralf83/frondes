@@ -225,39 +225,6 @@
                   <a href="/licenses/Rollup-OMT-Apache-2.0.txt">Rollup-OMT-Apache-2.0.txt</a>
                 </td>
               </tr>
-              <tr>
-                <td>Bergamot Translator inkl. Worker &amp; WASM-Engine</td>
-                <td>0.4.9 (WASM <code>v0.4.5+4917c11</code>)</td>
-                <td>MPL-2.0</td>
-                <td>
-                  <a href="/licenses/Bergamot-MPL-2.0.txt">MPL-2.0</a>,
-                  <a href="/bergamot/NOTICE.txt">Quell- und Modellhinweise</a>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  Statisch in Bergamot WASM enthaltene Bibliotheken (Marian,
-                  <code>ssplit-cpp</code>, PCRE2, SentencePiece, <code>protobuf-lite</code>,
-                  <code>darts_clone</code>, <code>esaxx</code>, <code>intgemm</code>,
-                  <code>yaml-cpp</code>, <code>spdlog</code>, Emscripten)
-                </td>
-                <td>Bestandteil von Bergamot WASM <code>v0.4.5+4917c11</code></td>
-                <td>MIT, Apache-2.0, BSD-3-Clause (teils mit PCRE2-exception), UIUC/NCSA</td>
-                <td>
-                  <a href="/licenses/Bergamot-WASM-Third-Party-LICENSES.txt"
-                    >Bergamot-WASM-Third-Party-LICENSES.txt</a
-                  >
-                </td>
-              </tr>
-              <tr>
-                <td>Bergamot-Sprachmodelle (bei Bedarf nachgeladen)</td>
-                <td>Zur Laufzeit geladen und lokal gecacht</td>
-                <td>CC BY-SA 4.0</td>
-                <td>
-                  <a href="/licenses/Bergamot-CC-BY-SA-4.0.txt">CC BY-SA 4.0</a>,
-                  <a href="/bergamot/NOTICE.txt">Attribution</a>
-                </td>
-              </tr>
             </tbody>
           </table>
         </div>
@@ -274,35 +241,6 @@
       </section>
 
       <section class="card">
-        <h2>Bergamot-Engine, statisch gelinkte Bibliotheken &amp; Sprachmodelle</h2>
-        <p>
-          Die Engine-Dateien unter <code>/bergamot/</code> sind unveränderte Kopien aus
-          <code>@browsermt/bergamot-translator</code> 0.4.9. Die kompilierte WASM-Engine trägt die
-          interne Versionskennung <code>v0.4.5+4917c11</code> (Quellcode:
-          <a
-            href="https://github.com/browsermt/bergamot-translator/tree/4917c11"
-            target="_blank"
-            rel="noopener noreferrer"
-            >github.com/browsermt/bergamot-translator/tree/4917c11</a
-          >) und steht dateiweise unter MPL-2.0. Die vollständigen Lizenztexte der statisch in
-          <code>bergamot-translator-worker.wasm</code> und den Loader eincompilierten
-          Drittbibliotheken finden sich in
-          <a href="/licenses/Bergamot-WASM-Third-Party-LICENSES.txt"
-            >Bergamot-WASM-Third-Party-LICENSES.txt</a
-          >. Die optionalen LGPL-2.1-Dateien <code>nonbreaking_prefixes</code> aus
-          <code>ssplit-cpp</code> sind weder im Repository noch in der WASM-Binärdatei enthalten.
-        </p>
-        <p>
-          Die Sprachmodelle werden erst bei Nutzung von den in <code>/bergamot/registry.json</code>
-          genannten Servern geladen und lokal im Browser gecacht. Vom Bergamot-Projekt erstellte
-          Modelle stehen unter <strong>CC BY-SA 4.0</strong> (Attribution: Bergamot-Projekt mit
-          University of Edinburgh, Charles University, University of Sheffield, University of Tartu
-          und Mozilla). Beitragstexte werden lokal im Browser verarbeitet und nicht an einen
-          Übersetzungsdienst gesendet.
-        </p>
-      </section>
-
-      <section class="card">
         <h2>Schriftart Inter &amp; Build-Abhängigkeiten</h2>
         <p>
           Die Schriftart <strong>Inter</strong> wird lokal über
@@ -315,6 +253,27 @@
           MPL-2.0, Pakete unter BlueOak-1.0.0 sowie <code>caniuse-lite</code> unter CC-BY-4.0)
           sind nicht Bestandteil der ausgelieferten SPA, soweit sie oben nicht ausdrücklich
           aufgeführt sind. Ihre Metadaten stehen in <code>package-lock.json</code>.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>Reproduzierbare Prüfung</h2>
+        <p>
+          Nach <code>npm ci</code> und <code>npm run build</code> prüft
+          <code>npm run license:check</code> die MIT-Angaben, erforderlichen Lizenzdateien,
+          byte-identischen Kopien und lokalen Links in der Produktions-Distribution sowie das
+          Fehlen entfernter Übersetzungsartefakte und -referenzen. Die Prüfung ersetzt keine
+          rechtliche Bewertung der Abhängigkeiten.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>Marken und Projektzugehörigkeit</h2>
+        <p>
+          nit-x ist ein unabhängiges Projekt. Es besteht keine offizielle Verbindung zu X Corp.,
+          dem Mastodon-Projekt oder dem GoToSocial-Projekt; auch Sponsoring oder Unterstützung
+          durch diese Projekte findet nicht statt. Die genannten Marken gehören ihren jeweiligen
+          Inhabern. Die optische Anlehnung an X bedeutet keine Zugehörigkeit zu X.
         </p>
       </section>
     </main>

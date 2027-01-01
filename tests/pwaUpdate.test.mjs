@@ -245,14 +245,14 @@ test('fetchRemoteBuildId requests version.json with cache-busting query and no-s
   assert.equal(failed, null);
 });
 
-test('clearAppShellCaches removes workbox precaches while preserving Bergamot caches', async () => {
+test('clearAppShellCaches removes workbox precaches while preserving unrelated caches', async () => {
   const deleted = [];
   const fakeCaches = {
     async keys() {
       return [
         'workbox-precache-v2-https://nit-x.example/',
-        'nit-x-bergamot-engine-v1',
-        'nit-x-bergamot-models-v1',
+        'nit-x-other-engine-v1',
+        'nit-x-other-models-v1',
       ];
     },
     async delete(name) {

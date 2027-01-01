@@ -229,6 +229,10 @@ export function LoginView({
           <a href="/THIRD_PARTY_NOTICES.html" target="_blank" rel="noopener noreferrer">
             Lizenzen &amp; Drittkomponenten
           </a>
+          <span className="login-legal-disclaimer">
+            Unabhängiges Projekt; keine offizielle Verbindung oder Unterstützung durch X,
+            Mastodon oder GoToSocial.
+          </span>
         </footer>
       </section>
     </main>
