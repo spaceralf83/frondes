@@ -17,7 +17,6 @@ nit-x ist ein unabhängiges Projekt. Es besteht keine offizielle Verbindung zu X
 - **Native Push-Benachrichtigungen** für installierte PWAs über Web Push, inklusive Direktöffnung der Mitteilungen.
 - **Suche & Follow/Unfollow**: Live-Suche nach lokalen und Remote-Accounts (`@user@server`, `resolve=true`) sowie Beiträgen mit direktem Folgen/Entfolgen.
 - **Interaktionen**: Posts und Replies verfassen (inkl. Sichtbarkeit & CW), Beiträge liken (Favourite), boosten (Reblog), löschen sowie Thread- und Profilansicht.
-- **Lokale Beitragsübersetzung** mit Bergamot WASM, bei Bedarf nachladbaren Sprachmodellen und Offline-Nutzung nach dem ersten Laden.
 - **X-inspiriertes Design**: 3-Spalten-Desktop-Layout, responsive Tablet/Mobile-Navigation, Farbschemata (*Schwarz*, *Dim*, *Hell*).
 
 ## Lokal starten
@@ -39,19 +38,6 @@ Tests ausführen:
 ```bash
 npm test
 ```
-
-## Lokale Beitragsübersetzung
-
-Unter unterstützten fremdsprachigen Beiträgen erscheint **„Beitrag übersetzen“**. Als Zielsprache dient die Sprache des HTML-Dokuments, derzeit Deutsch. Die Ausgangssprache kommt aus dem Mastodon-Feld `language`; fehlt sie, wird sie nur bei eindeutigen Sprachhinweisen konservativ geschätzt. Bei unsicherer Erkennung oder fehlendem Sprachmodell bleibt der Button ausgeblendet.
-
-- Die Übersetzung läuft mit **Bergamot Translator 0.4.9** vollständig lokal im Browser. Der Beitragstext wird nicht an einen Übersetzungsdienst gesendet.
-- Die mitgelieferte offizielle Registry enthält **20 direkte Sprachpaare**. Weitere unterstützte Paare werden über Englisch als Zwischensprache übersetzt.
-- Bei der ersten Nutzung werden die etwa 5 MB große WASM-Engine, die Registry und die benötigten Modelldateien geladen. Dafür ist Internet nötig; Modelle können je nach Sprachpaar weitere mehrere Megabyte umfassen.
-- Engine und Registry liegen danach im Cache API, Modelle werden mit ihren SHA-256-Angaben geladen und ebenfalls gecacht. Bereits geladene Sprachpaare können anschließend offline übersetzt werden.
-- HTML wird vor und nach der Übersetzung mit DOMPurify sanitisiert. Links, Formatierungen und Custom Emoji bleiben dabei erhalten, soweit das Modell sie unverändert durchreicht.
-- Der Webserver sollte `.wasm` als `application/wasm` ausliefern. Bei einer selbst gesetzten Content Security Policy müssen eigene Worker, WebAssembly und die in `public/bergamot/registry.json` genannten Modell-Hosts freigegeben werden.
-
-Engine, Registry und Lizenzhinweise liegen unter `public/bergamot/`. Das Löschen von Website-Daten im Browser entfernt auch die zwischengespeicherten Sprachdateien.
 
 ## Trending
 
@@ -188,7 +174,7 @@ server {
 
 nit-x steht unter der [MIT-Lizenz](LICENSE). Eingebundene Drittkomponenten bleiben unter ihren eigenen Lizenzen. Die für den Produktions-Build relevanten Hinweise stehen in [THIRD_PARTY_NOTICES.html](public/THIRD_PARTY_NOTICES.html) (browserfreundliche Ansicht) sowie [THIRD_PARTY_NOTICES.md](public/THIRD_PARTY_NOTICES.md); die vollständigen Lizenztexte liegen in [`public/licenses/`](public/licenses/).
 
-Beim Build werden `LICENSE`, `THIRD_PARTY_NOTICES.html`, `THIRD_PARTY_NOTICES.md`, `licenses/` und `bergamot/` vollständig nach `dist/` (und ins Release-Archiv `nit-x-dist.tar.gz`) übernommen und vom Service-Worker-SPA-Fallback (`navigateFallbackDenylist`) ausgenommen. Sie bleiben dadurch auch bei aktivem PWA-Service-Worker direkt unter `/LICENSE`, `/THIRD_PARTY_NOTICES.html`, `/THIRD_PARTY_NOTICES.md`, `/licenses/` und `/bergamot/NOTICE.txt` abrufbar. Zusätzlich verlinken die App-Oberfläche (Einstellungen, Login und Übersetzungsanzeige) sowie `<link rel="license">` direkt auf diese Hinweise.
+Beim Build werden `LICENSE`, `THIRD_PARTY_NOTICES.html`, `THIRD_PARTY_NOTICES.md` und `licenses/` vollständig nach `dist/` (und ins Release-Archiv `nit-x-dist.tar.gz`) übernommen und vom Service-Worker-SPA-Fallback (`navigateFallbackDenylist`) ausgenommen. Sie bleiben dadurch auch bei aktivem PWA-Service-Worker direkt unter `/LICENSE`, `/THIRD_PARTY_NOTICES.html`, `/THIRD_PARTY_NOTICES.md` und `/licenses/` abrufbar. Zusätzlich verlinken die App-Oberfläche (Einstellungen und Login) sowie `<link rel="license">` direkt auf diese Hinweise.
 
 Die Notice deckt aktuell folgende ausgelieferte Komponenten ab:
 
@@ -197,12 +183,9 @@ Die Notice deckt aktuell folgende ausgelieferte Komponenten ab:
 - Lucide React (ISC, einschließlich der darin genannten Feather-Icons unter MIT),
 - Inter Variable (`@fontsource-variable/inter`, SIL OFL 1.1), lokal im Produktions-Build gebündelt (keine externen Google-Fonts-Abfragen),
 - das Vite-Modulepreload-Polyfill (MIT),
-- vite-plugin-pwa und die verwendeten Workbox-Module (MIT) sowie der von `workbox-build` in `sw.js` eingebettete AMD-Loader aus `@trickfilm400/rollup-plugin-off-main-thread` (Apache-2.0),
-- Bergamot Translator 0.4.9 / WASM `v0.4.5+4917c11` (MPL-2.0) sowie 30 statisch gelinkte WASM-/Runtime-Komponenten gemäß [`SBOM.json`](public/bergamot/SBOM.json). Der [`Bergamot-Lizenzindex`](public/licenses/Bergamot-WASM-Third-Party-LICENSES.txt) verweist auf die originalen Texte unter [`public/licenses/bergamot/`](public/licenses/bergamot/); die bei Bedarf geladenen Bergamot-Modelle stehen unter CC BY-SA 4.0.
+- vite-plugin-pwa und die verwendeten Workbox-Module (MIT) sowie der von `workbox-build` in `sw.js` eingebettete AMD-Loader aus `@trickfilm400/rollup-plugin-off-main-thread` (Apache-2.0).
 
-Die Bergamot-SBOM basiert auf den exakten rekursiven Quell-Pins, Build-Dateien und Binary-Symbolen. Sie korrigiert PCRE2 auf 10.39 mit den Originalhinweisen von 2021 und ergänzt unter anderem ONNX.js, Eigen, Abseil, CLI11, cnpy, phf, pathie-cpp, fmt, half_float, mio sowie die Emscripten-/LLVM-Runtime. Für Eigen sind der Core/Dense-Include-Umfang und der Ausschluss der beiden LGPL-markierten Dateien dokumentiert. `any_type` bleibt wegen einer nicht auflösbaren Stack-Exchange-Provenienz ausdrücklich als `NOASSERTION` und `reviewRequired` markiert; Details stehen in [`any_type-PROVENANCE.txt`](public/licenses/bergamot/any_type-PROVENANCE.txt).
+Bei Aktualisierungen von Abhängigkeiten müssen die Versionen in den Notices und die beigelegten Lizenztexte anhand von `package-lock.json` und den installierten Paketen überprüft werden. Reine Build-Abhängigkeiten sind gesondert in der Notice erwähnt; bei ihrer separaten Weitergabe gelten ihre eigenen Lizenz- und Attribution-Pflichten.
 
-Bei Aktualisierungen von Abhängigkeiten müssen die Versionen in den Notices und die beigelegten Lizenztexte anhand von `package-lock.json` und den installierten Paketen überprüft werden; bei Bergamot zusätzlich anhand von `public/bergamot/SBOM.json` und `public/bergamot/NOTICE.txt`. Reine Build-Abhängigkeiten sind gesondert in der Notice erwähnt; bei ihrer separaten Weitergabe gelten ihre eigenen Lizenz- und Attribution-Pflichten.
-
-Nach `npm ci` und `npm run build` validiert `npm run license:check` die SBOM, Artefakt-Hashes, Copyright-Marker, Binary-Nachweise und Ausschlüsse sowie die lokalen Links in `dist/`. Einträge mit `reviewRequired` werden als Warnung ausgegeben; ein erfolgreicher Dokumentationscheck ist für sie keine rechtliche Freigabe.
+Nach `npm ci` und `npm run build` validiert `npm run license:check` die MIT-Angaben, erforderlichen Lizenzdateien, byte-identischen Kopien und lokalen Links in `dist/` sowie das Fehlen entfernter Übersetzungsartefakte und -referenzen. Der Check ist eine technische Dokumentationsprüfung, keine rechtliche Freigabe.
 

@@ -134,18 +134,11 @@ export default defineConfig(({ command }) => {
         workbox: {
           importScripts: ['/push-sw.js'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-          globIgnores: ['bergamot/**', 'version.json'],
+          globIgnores: ['version.json'],
           runtimeCaching: [
             {
               urlPattern: /\/version\.json(?:\?.*)?$/,
               handler: 'NetworkOnly',
-            },
-            {
-              urlPattern: /\/bergamot\//,
-              handler: 'NetworkFirst',
-              options: {
-                cacheName: 'nit-x-bergamot-engine-v1',
-              },
             },
           ],
           navigateFallback: '/index.html',
@@ -153,7 +146,6 @@ export default defineConfig(({ command }) => {
             /^\/LICENSE$/,
             /^\/THIRD_PARTY_NOTICES\.(?:md|html)$/,
             /^\/licenses\//,
-            /^\/bergamot\//,
             /^\/version\.json$/,
             /[?&]_v=/,
           ],

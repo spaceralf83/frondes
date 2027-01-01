@@ -225,41 +225,6 @@
                   <a href="/licenses/Rollup-OMT-Apache-2.0.txt">Rollup-OMT-Apache-2.0.txt</a>
                 </td>
               </tr>
-              <tr>
-                <td>Bergamot Translator inkl. Worker &amp; WASM-Engine</td>
-                <td>0.4.9 (WASM <code>v0.4.5+4917c11</code>)</td>
-                <td>MPL-2.0</td>
-                <td>
-                  <a href="/licenses/Bergamot-MPL-2.0.txt">MPL-2.0</a>,
-                  <a href="/bergamot/NOTICE.txt">Quell- und Modellhinweise</a>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  30 statisch gelinkte Bergamot-WASM-/Runtime-Komponenten gemäß SBOM,
-                  unter anderem Marian, PCRE2 10.39, SentencePiece, Abseil, ONNX.js,
-                  Eigen, CLI11, fmt, musl und LLVM-Runtimes
-                </td>
-                <td>Exakte Pins in <a href="/bergamot/SBOM.json">SBOM.json</a></td>
-                <td>
-                  MIT, Apache-2.0, BSD-2/3-Clause, MPL-2.0, NCSA, zlib, CC0-1.0 u. a.;
-                  <code>any_type</code>: NOASSERTION
-                </td>
-                <td>
-                  <a href="/licenses/Bergamot-WASM-Third-Party-LICENSES.txt"
-                    >Index und Originaltexte</a
-                  >
-                </td>
-              </tr>
-              <tr>
-                <td>Bergamot-Sprachmodelle (bei Bedarf nachgeladen)</td>
-                <td>Zur Laufzeit geladen und lokal gecacht</td>
-                <td>CC BY-SA 4.0</td>
-                <td>
-                  <a href="/licenses/Bergamot-CC-BY-SA-4.0.txt">CC BY-SA 4.0</a>,
-                  <a href="/bergamot/NOTICE.txt">Attribution</a>
-                </td>
-              </tr>
             </tbody>
           </table>
         </div>
@@ -272,56 +237,6 @@
           angeboten. Für die Distribution durch nit-x wird <strong>Apache License 2.0</strong>
           gewählt. Der ursprüngliche Lizenzheader nennt „(c) Cure53 and other contributors“. Beide
           Lizenztexte sind beigelegt; für diese Distribution ist Apache-2.0 maßgeblich.
-        </p>
-      </section>
-
-      <section class="card">
-        <h2>Bergamot-Engine, statisch gelinkte Bibliotheken &amp; Sprachmodelle</h2>
-        <p>
-          Die Engine-Dateien unter <code>/bergamot/</code> sind unveränderte Kopien aus
-          <code>@browsermt/bergamot-translator</code> 0.4.9. Der exakte
-          <a
-            href="https://github.com/browsermt/bergamot-translator/tree/4917c1124e394acd8deb78100b7c81a69999ffe8"
-            target="_blank"
-            rel="noopener noreferrer"
-            >Quellcommit</a
-          >, die Artefakt-Hashes und sämtliche Komponenten-Pins stehen in
-          <a href="/bergamot/SBOM.json">SBOM.json</a>. Die Engine steht dateiweise unter MPL-2.0;
-          die MIT-Lizenz des übrigen nit-x-Codes wird dadurch nicht geändert.
-        </p>
-        <p>
-          Der <a href="/licenses/Bergamot-WASM-Third-Party-LICENSES.txt">Bergamot-Lizenzindex</a>
-          verweist auf die originalen Lizenz- und Copyright-Texte unter
-          <code>/licenses/bergamot/</code>. Die Liste wurde aus den exakten rekursiven Quell-Pins,
-          Build-Dateien und Binary-Symbolen erstellt. PCRE2 ist jetzt korrekt als
-          <strong>10.39</strong> mit den Originalhinweisen von 2021 dokumentiert. Fehlende
-          Komponenten wie ONNX.js, Eigen, Abseil, CLI11, cnpy, phf, pathie-cpp, fmt, half_float,
-          mio sowie die Emscripten-/LLVM-Runtime sind ergänzt.
-        </p>
-        <p>
-          Für Eigen sind die Include-Umfänge <code>Eigen/Core</code> und
-          <code>Eigen/Dense</code> dokumentiert. Die beiden LGPL-markierten Dateien
-          <code>IterativeLinearSolvers/IncompleteLUT.h</code> und
-          <code>SparseCholesky/SimplicialCholesky_impl.h</code> liegen außerhalb dieses Umfangs;
-          ihre Pfade fehlen auch im Binary. Weitere geprüfte Ausschlüsse betreffen
-          <code>nonbreaking_prefixes</code>, <code>zstr</code>, Marian-zlib, GPU-
-          <code>reduce_all</code>, Marian-<code>ThreadPool</code> sowie libunwind und Sanitizer.
-        </p>
-        <p>
-          <strong>Offener Provenienzpunkt:</strong> <code>any_type</code> verweist in seinem Header
-          auf Stack-Exchange-Material, für das im gepinnten Quellstand keine separate Lizenzgewährung
-          liegt. Die SBOM führt die Komponente deshalb als <code>NOASSERTION</code> und
-          <code>reviewRequired</code>; Details stehen in
-          <a href="/licenses/bergamot/any_type-PROVENANCE.txt">any_type-PROVENANCE.txt</a>. Ein
-          erfolgreicher Dokumentationscheck ist für solche Einträge keine rechtliche Freigabe.
-        </p>
-        <p>
-          Die Sprachmodelle werden erst bei Nutzung von den in <code>/bergamot/registry.json</code>
-          genannten Servern geladen und lokal im Browser gecacht. Vom Bergamot-Projekt erstellte
-          Modelle stehen unter <strong>CC BY-SA 4.0</strong> (Attribution: Bergamot-Projekt mit
-          University of Edinburgh, Charles University, University of Sheffield, University of Tartu
-          und Mozilla). Beitragstexte werden lokal im Browser verarbeitet und nicht an einen
-          Übersetzungsdienst gesendet.
         </p>
       </section>
 
@@ -345,10 +260,10 @@
         <h2>Reproduzierbare Prüfung</h2>
         <p>
           Nach <code>npm ci</code> und <code>npm run build</code> prüft
-          <code>npm run license:check</code> die SBOM, Artefakt-Hashes, vorgeschriebenen
-          Copyright-Marker, Binary-Nachweise und Ausschlüsse sowie sämtliche lokalen Links in der
-          Produktions-Distribution. Einträge mit <code>reviewRequired</code> werden ausdrücklich als
-          Warnung ausgegeben.
+          <code>npm run license:check</code> die MIT-Angaben, erforderlichen Lizenzdateien,
+          byte-identischen Kopien und lokalen Links in der Produktions-Distribution sowie das
+          Fehlen entfernter Übersetzungsartefakte und -referenzen. Die Prüfung ersetzt keine
+          rechtliche Bewertung der Abhängigkeiten.
         </p>
       </section>
 

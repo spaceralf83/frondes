@@ -3,7 +3,6 @@ import {
   Bookmark,
   ExternalLink,
   Heart,
-  Languages,
   MessageCircle,
   Pencil,
   Play,
@@ -17,19 +16,8 @@ import {
   formatRelativeTime,
   getDisplayName,
   sanitizeDisplayNameHtml,
-  sanitizeStatusContent,
   sanitizeStatusHtml,
 } from '../utils/format';
-import {
-  isTranslationSupported,
-  translateStatusHtml,
-} from '../translation/bergamot';
-import {
-  canTranslateBetween,
-  getLanguageName,
-  normalizeLanguage,
-  resolveSourceLanguage,
-} from '../translation/language';
 import {
   extractClickedHashtag,
   extractPosterInstanceUrl,
@@ -77,13 +65,6 @@ export function StatusCard({
   const [boosting, setBoosting] = useState(false);
   const [bookmarking, setBookmarking] = useState(false);
   const [activeMediaIndex, setActiveMediaIndex] = useState<number | null>(null);
-  const [translated, setTranslated] = useState<{
-    statusId: string;
-    html: string;
-  } | null>(null);
-  const [translationVisible, setTranslationVisible] = useState(false);
-  const [translating, setTranslating] = useState(false);
-  const [translationError, setTranslationError] = useState(false);
 
   const hasSpoiler = Boolean(target.spoiler_text?.trim());
   const displayNameHtml = useMemo(
@@ -98,32 +79,10 @@ export function StatusCard({
         : '',
     [isReblog, boosterDisplayName, status.account.emojis],
   );
-  const sanitizedContent = useMemo(
-    () => sanitizeStatusContent(target.content, target.emojis),
+  const contentHtml = useMemo(
+    () => sanitizeStatusHtml(target.content, target.emojis),
     [target.content, target.emojis],
   );
-  const contentHtml = sanitizedContent.html;
-  const targetLanguage = normalizeLanguage(document.documentElement.lang) ?? 'de';
-  const sourceLanguage = useMemo(
-    () => resolveSourceLanguage(sanitizedContent.text, target.language),
-    [sanitizedContent.text, target.language],
-  );
-  const canTranslate =
-    isTranslationSupported() &&
-    sourceLanguage !== null &&
-    canTranslateBetween(sourceLanguage, targetLanguage);
-  const translatedHtml =
-    translated?.statusId === target.id ? translated.html : null;
-  const showingTranslation = translationVisible && translatedHtml !== null;
-  const displayedContentHtml =
-    showingTranslation && translatedHtml ? translatedHtml : contentHtml;
-  const translationLabel = translating
-    ? 'Übersetze …'
-    : showingTranslation
-      ? 'Original anzeigen'
-      : translatedHtml
-        ? 'Übersetzung anzeigen'
-        : 'Beitrag übersetzen';
   const isOwnStatus = !sourceServer && !isReblog && target.account.id === currentUserId;
   const canEdit = Boolean(isOwnStatus && onEdit);
   const canDelete = Boolean(isOwnStatus && onDelete);
@@ -177,38 +136,6 @@ export function StatusCard({
 
   function handleBoosterClick(e: React.MouseEvent) {
     openAccount(e, status.account);
-  }
-
-  async function handleTranslate(e: React.MouseEvent) {
-    e.stopPropagation();
-    if (showingTranslation) {
-      setTranslationVisible(false);
-      return;
-    }
-    if (translatedHtml) {
-      setTranslationVisible(true);
-      return;
-    }
-    if (!sourceLanguage || translating) return;
-
-    setTranslating(true);
-    setTranslationError(false);
-    try {
-      const result = await translateStatusHtml(
-        contentHtml,
-        sourceLanguage,
-        targetLanguage,
-      );
-      setTranslated({
-        statusId: target.id,
-        html: sanitizeStatusHtml(result, target.emojis),
-      });
-      setTranslationVisible(true);
-    } catch {
-      setTranslationError(true);
-    } finally {
-      setTranslating(false);
-    }
   }
 
   async function handleReply(e: React.MouseEvent) {
@@ -362,45 +289,9 @@ export function StatusCard({
             <>
               <div
                 className="status-content"
-                lang={showingTranslation ? targetLanguage : sourceLanguage ?? undefined}
                 onClick={handleContentClick}
-                dangerouslySetInnerHTML={{ __html: displayedContentHtml }}
+                dangerouslySetInnerHTML={{ __html: contentHtml }}
               />
-
-              {canTranslate && sourceLanguage && (
-                <div className="status-translation-controls">
-                  <button
-                    type="button"
-                    className="status-translate-button"
-                    onClick={handleTranslate}
-                    disabled={translating}
-                    aria-pressed={showingTranslation}
-                    title="Lokal im Browser mit Bergamot übersetzen"
-                  >
-                    <Languages size={14} aria-hidden="true" />
-                    <span aria-live="polite">{translationLabel}</span>
-                  </button>
-                  {showingTranslation && (
-                    <span className="status-translation-meta">
-                      Lokal übersetzt aus {getLanguageName(sourceLanguage)} mit{' '}
-                      <a
-                        href="/bergamot/NOTICE.txt"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        Bergamot
-                      </a>
-                    </span>
-                  )}
-                  {translationError && (
-                    <span className="status-translation-error" role="alert">
-                      Übersetzung fehlgeschlagen. Beim ersten Laden werden Internet und
-                      zusätzliche Sprachdaten benötigt.
-                    </span>
-                  )}
-                </div>
-              )}
 
               {visualMedia.length > 0 && (
                 <div
