@@ -18,7 +18,7 @@ interface MobileRadialMenuProps {
 const OPEN_STEP_MS = 45;
 const OPEN_BASE_MS = 90;
 const CLOSE_STEP_MS = 30;
-const SWING_DEG = 30;
+const SWING_DEG = 40;
 
 export function MobileRadialMenu({ items }: MobileRadialMenuProps) {
   const [open, setOpen] = useState(false);
@@ -54,10 +54,14 @@ export function MobileRadialMenu({ items }: MobileRadialMenuProps) {
             '--close-delay': `${(count - 1 - index) * CLOSE_STEP_MS}ms`,
           } as CSSProperties;
           return (
-            <div key={item.id} className="radial-menu-item" style={style}>
+            <div
+              key={item.id}
+              className={`radial-menu-item${item.active ? ' active' : ''}${item.variant === 'primary' ? ' primary' : ''}`}
+              style={style}
+            >
               <button
                 type="button"
-                className={`radial-menu-item-btn${item.active ? ' active' : ''}${item.variant === 'primary' ? ' primary' : ''}`}
+                className="radial-menu-item-btn"
                 aria-label={item.label}
                 tabIndex={open ? 0 : -1}
                 onClick={() => {
