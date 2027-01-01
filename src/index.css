@@ -3637,11 +3637,15 @@ select {
     padding: 0;
     border-radius: 50%;
     border: 1px solid var(--border-color);
-    background: var(--bg-elevated);
-    background: color-mix(in srgb, var(--bg-elevated) 68%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    background: var(--accent-soft);
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    box-shadow:
+      0 4px 16px rgba(0, 0, 0, 0.18),
+      0 0 24px color-mix(in srgb, var(--accent) 35%, transparent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -3654,6 +3658,9 @@ select {
   .radial-menu-trigger.open {
     transform: translate(-50%, -50%) translateY(0);
     transition-delay: 0s;
+    box-shadow:
+      0 4px 20px rgba(0, 0, 0, 0.2),
+      0 0 32px color-mix(in srgb, var(--accent) 50%, transparent);
   }
 
   .radial-menu-trigger-logo {
@@ -4477,8 +4484,19 @@ select {
   [data-theme='solarpunk'] .radial-menu-trigger,
   [data-theme='solarpunk-dusk'] .radial-menu-trigger {
     border-radius: 18px;
-    background: var(--bg-elevated);
-    background: color-mix(in srgb, var(--bg-elevated) 82%, transparent);
+  }
+
+  [data-theme='solarpunk-dusk'] .radial-menu-trigger {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    box-shadow:
+      0 4px 16px rgba(0, 0, 0, 0.35),
+      0 0 26px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+
+  [data-theme='solarpunk-dusk'] .radial-menu-trigger.open {
+    box-shadow:
+      0 4px 20px rgba(0, 0, 0, 0.4),
+      0 0 34px color-mix(in srgb, var(--accent) 60%, transparent);
   }
 
   [data-theme='solarpunk'] .radial-menu-item-btn,
