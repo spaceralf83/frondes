@@ -3615,10 +3615,6 @@ select {
     display: none;
   }
 
-  .home-header {
-    display: none;
-  }
-
   .center-column {
     display: block;
     flex: 1 1 auto;

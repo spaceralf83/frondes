@@ -1929,8 +1929,6 @@ export function App() {
             loadingMore={homeLoadingMore}
             hasMore={Boolean(homeNextMaxId)}
             error={homeError}
-            headerLeftSlot={mobileAccountTrigger}
-            onRefresh={() => void loadHomeTimeline()}
             onShowNewPosts={handleShowNewPosts}
             onLoadMore={() => void loadMoreHome()}
             onCreatePost={async (payload) => {
