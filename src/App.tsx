@@ -556,20 +556,7 @@ export function App() {
     localStorage.setItem(THEME_STORAGE_KEY, theme);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      const color =
-        theme === 'dark'
-          ? '#000000'
-          : theme === 'dim'
-            ? '#15202b'
-            : theme === 'googly'
-              ? '#f0f4f9'
-              : theme === 'googly-light'
-                ? '#f8fafd'
-                : theme === 'solarpunk'
-                  ? '#f3f0e6'
-                  : theme === 'solarpunk-dusk'
-                    ? '#0e1713'
-                    : '#ffffff';
+      const color = theme === 'solarpunk' ? '#f3f0e6' : '#0e1713';
       metaTheme.setAttribute('content', color);
     }
   }, [theme]);
