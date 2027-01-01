@@ -3801,6 +3801,10 @@ select {
     display: none;
   }
 
+  .home-header {
+    display: none;
+  }
+
   .center-column {
     display: block;
     flex: 1 1 auto;
@@ -3847,6 +3851,18 @@ select {
 
   .mobile-nav-btn.active {
     color: var(--text-primary);
+  }
+
+  .mobile-nav-avatar {
+    width: 28px;
+    height: 28px;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  .mobile-nav-btn.active .mobile-nav-avatar {
+    border-color: var(--accent);
   }
 
   .mobile-fab {

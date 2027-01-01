@@ -62,7 +62,7 @@ export function HomeView({
 }: HomeViewProps) {
   return (
     <section aria-label="Home Timeline">
-      <header className="sticky-header">
+      <header className="sticky-header home-header">
         <div className="header-bar">
           <div className="header-left">
             {headerLeftSlot}
