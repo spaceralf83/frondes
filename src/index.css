@@ -586,29 +586,6 @@ select {
   color: var(--text-secondary);
 }
 
-.instance-meta-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 0;
-  border-top: 1px solid var(--border-subtle);
-  font-size: 13px;
-}
-
-.instance-meta-row:first-child {
-  border-top: none;
-}
-
-.instance-meta-value {
-  color: var(--text-primary);
-  font-weight: 600;
-  text-align: right;
-  max-width: 62%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* ===========================
    Avatar
    =========================== */
@@ -3612,10 +3589,6 @@ select {
   }
 
   .home-composer {
-    display: none;
-  }
-
-  .home-header {
     display: none;
   }
 

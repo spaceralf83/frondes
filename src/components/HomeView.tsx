@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-import { RefreshCw } from 'lucide-react';
 import type { FediverseClient } from '../api/client';
 import type { Account, CreateStatusPayload, Status, StatusTag } from '../types/mastodon';
 import { Composer } from './Composer';
@@ -17,8 +15,6 @@ interface HomeViewProps {
   loadingMore: boolean;
   hasMore: boolean;
   error: string | null;
-  headerLeftSlot?: ReactNode;
-  onRefresh: () => void;
   onShowNewPosts: () => void;
   onLoadMore: () => void;
   onCreatePost: (payload: CreateStatusPayload) => Promise<void>;
@@ -45,8 +41,6 @@ export function HomeView({
   loadingMore,
   hasMore,
   error,
-  headerLeftSlot,
-  onRefresh,
   onShowNewPosts,
   onLoadMore,
   onCreatePost,
@@ -62,25 +56,6 @@ export function HomeView({
 }: HomeViewProps) {
   return (
     <section aria-label="Home Timeline">
-      <header className="sticky-header home-header">
-        <div className="header-bar">
-          <div className="header-left">
-            {headerLeftSlot}
-            <h1 className="header-title">Startseite</h1>
-          </div>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={onRefresh}
-            disabled={loading}
-            aria-label="Timeline aktualisieren"
-            title="Aktualisieren"
-          >
-            <RefreshCw size={18} />
-          </button>
-        </div>
-      </header>
-
       <div className="home-composer">
         <Composer
           client={client}

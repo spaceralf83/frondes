@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ChevronLeft, ChevronRight, Search, TrendingUp, X } from 'lucide-react';
 import type { FediverseClient } from '../api/client';
 import type { AggregatedTrend } from '../api/trends';
-import type { Account, InstanceInfo, Relationship } from '../types/mastodon';
+import type { Account, Relationship } from '../types/mastodon';
 import {
   FEDIVERSE_TIPS,
   FEDIVERSE_TIP_ROTATION_MS,
@@ -16,7 +16,6 @@ import { AccountRow } from './AccountRow';
 interface RightSidebarProps {
   client: FediverseClient;
   currentUser: Account;
-  instanceInfo: InstanceInfo | null;
   relationships: Record<string, Relationship>;
   onEnsureRelationships: (ids: string[], signal?: AbortSignal) => Promise<void>;
   onToggleFollow: (accountId: string, currentlyFollowing: boolean) => Promise<void>;
@@ -34,7 +33,6 @@ interface RightSidebarProps {
 export function RightSidebar({
   client,
   currentUser,
-  instanceInfo,
   relationships,
   onEnsureRelationships,
   onToggleFollow,
@@ -119,7 +117,7 @@ export function RightSidebar({
   }
 
   return (
-    <aside className="right-sidebar" aria-label="Suche, Server-Informationen und Trending">
+    <aside className="right-sidebar" aria-label="Suche und Trending">
       <form onSubmit={handleSubmit}>
         <div className="search-box">
           <Search size={17} className="search-box-icon" />
@@ -179,38 +177,6 @@ export function RightSidebar({
           )}
         </div>
       )}
-
-      <div className="sidebar-card">
-        <h2 className="sidebar-card-title">Verbundener Server</h2>
-        <div className="sidebar-card-body">
-          <div className="instance-meta-row">
-            <span>Instanz</span>
-            <span className="instance-meta-value">
-              {instanceInfo?.domain || new URL(client.instanceUrl).host}
-            </span>
-          </div>
-          {instanceInfo?.version && (
-            <div className="instance-meta-row">
-              <span>Software</span>
-              <span className="instance-meta-value" title={instanceInfo.version}>
-                {instanceInfo.version}
-              </span>
-            </div>
-          )}
-          <div className="instance-meta-row">
-            <span>Zeichenlimit</span>
-            <span className="instance-meta-value">
-              {instanceInfo?.maxCharacters || 500}
-            </span>
-          </div>
-          <div className="instance-meta-row">
-            <span>Modus</span>
-            <span className="instance-meta-value">
-              {client.isDemo ? 'Demo (Lokal)' : 'OAuth2 Live'}
-            </span>
-          </div>
-        </div>
-      </div>
 
       <div className="sidebar-card trending-sidebar-card">
         <div className="sidebar-card-title-row">
