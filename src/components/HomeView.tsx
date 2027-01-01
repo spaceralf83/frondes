@@ -1,6 +1,7 @@
 import type { FediverseClient } from '../api/client';
 import type { Account, CreateStatusPayload, Status, StatusTag } from '../types/mastodon';
-import { Composer } from './Composer';
+import { Composer, type ComposerSubmitMeta } from './Composer';
+import { OfflineSyncBar } from './OfflineSyncBar';
 import { StatusCard } from './StatusCard';
 
 interface HomeViewProps {
@@ -9,6 +10,11 @@ interface HomeViewProps {
   maxCharacters: number;
   knownHashtags: StatusTag[];
   knownAccounts: Account[];
+  offlineEnabled?: boolean;
+  outboxCount?: number;
+  lastSyncedAt?: string | null;
+  syncing?: boolean;
+  onSync?: () => void;
   statuses: Status[];
   pendingNewCount: number;
   loading: boolean;
@@ -17,7 +23,7 @@ interface HomeViewProps {
   error: string | null;
   onShowNewPosts: () => void;
   onLoadMore: () => void;
-  onCreatePost: (payload: CreateStatusPayload) => Promise<void>;
+  onCreatePost: (payload: CreateStatusPayload, meta: ComposerSubmitMeta) => Promise<void>;
   onReply: (status: Status) => void;
   onToggleLike: (status: Status) => Promise<void>;
   onToggleBoost: (status: Status) => Promise<void>;
@@ -35,6 +41,11 @@ export function HomeView({
   maxCharacters,
   knownHashtags,
   knownAccounts,
+  offlineEnabled = false,
+  outboxCount = 0,
+  lastSyncedAt = null,
+  syncing = false,
+  onSync,
   statuses,
   pendingNewCount,
   loading,
@@ -56,6 +67,16 @@ export function HomeView({
 }: HomeViewProps) {
   return (
     <section aria-label="Home Timeline">
+      {offlineEnabled && onSync && (
+        <OfflineSyncBar
+          cachedCount={statuses.length}
+          outboxCount={outboxCount}
+          lastSyncedAt={lastSyncedAt}
+          syncing={syncing}
+          onSync={onSync}
+        />
+      )}
+
       <div className="home-composer">
         <Composer
           client={client}
@@ -63,6 +84,8 @@ export function HomeView({
           maxCharacters={maxCharacters}
           knownHashtags={knownHashtags}
           knownAccounts={knownAccounts}
+          offlineMode={offlineEnabled}
+          allowSchedule={!offlineEnabled}
           onSubmit={onCreatePost}
         />
       </div>
@@ -94,9 +117,11 @@ export function HomeView({
         </div>
       ) : statuses.length === 0 ? (
         <div className="empty-state">
-          <h2>Deine Timeline ist noch leer</h2>
+          <h2>{offlineEnabled ? 'Noch keine Offline-Beiträge' : 'Deine Timeline ist noch leer'}</h2>
           <p>
-            Suche nach Accounts im Fediverse und folge ihnen, oder verfasse deinen ersten Beitrag.
+            {offlineEnabled
+              ? 'Tippe auf „Sync“, um Beiträge und Medien für die Offline-Nutzung zu laden.'
+              : 'Suche nach Accounts im Fediverse und folge ihnen, oder verfasse deinen ersten Beitrag.'}
           </p>
         </div>
       ) : (

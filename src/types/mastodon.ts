@@ -181,6 +181,7 @@ export interface CreateStatusPayload {
   media_ids?: string[];
   scheduled_at?: string;
   language?: string;
+  idempotencyKey?: string;
 }
 
 export interface StatusSource {

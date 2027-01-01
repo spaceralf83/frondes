@@ -72,3 +72,18 @@ test('aborted instance lookup does not fall back to a second request', async (t)
   );
   assert.equal(calls, 1);
 });
+
+test('createStatus sends the outbox idempotency key as a header only', async (t) => {
+  let request;
+  replaceGlobal(t, 'fetch', async (input, init) => {
+    request = { url: String(input), init };
+    return new Response(JSON.stringify({ id: 'status-1' }), { status: 200 });
+  });
+
+  const client = createClient();
+  await client.createStatus({ status: 'Offline post', idempotencyKey: 'outbox-1' });
+
+  assert.equal(request.url, 'https://social.example/api/v1/statuses');
+  assert.equal(new Headers(request.init.headers).get('Idempotency-Key'), 'outbox-1');
+  assert.equal(JSON.parse(request.init.body).idempotencyKey, undefined);
+});

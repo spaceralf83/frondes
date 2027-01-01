@@ -11,10 +11,16 @@ import {
   TrendingUp,
   UserPlus,
   Users,
+  WifiOff,
 } from 'lucide-react';
 import type { FediverseClient } from '../api/client';
 import type { AuthSession } from '../types/mastodon';
 import { getDisplayName } from '../utils/format';
+import {
+  MAX_CACHED_STATUSES,
+  MIN_CACHED_STATUSES,
+  type OfflineSettings,
+} from '../utils/offline';
 import { getQualifiedHandle, getSessionKey } from '../utils/sessions';
 import {
   addTrendInstance,
@@ -47,6 +53,10 @@ interface SettingsViewProps {
   onReauthenticate: () => void;
   theme: ThemeMode;
   onThemeChange: (theme: ThemeMode) => void;
+  offlineSettings: OfflineSettings;
+  onOfflineSettingsChange: (settings: OfflineSettings) => void;
+  cachedStatusCount: number;
+  outboxCount: number;
   trendInstances: string[];
   onTrendInstancesChange: (instances: string[]) => void;
   canInstall: boolean;
@@ -68,6 +78,10 @@ export function SettingsView({
   onReauthenticate,
   theme,
   onThemeChange,
+  offlineSettings,
+  onOfflineSettingsChange,
+  cachedStatusCount,
+  outboxCount,
   trendInstances,
   onTrendInstancesChange,
   canInstall,
@@ -232,6 +246,84 @@ export function SettingsView({
           </div>
         </section>
 
+        <section className="settings-section" aria-labelledby="settings-offline">
+          <h2 id="settings-offline" className="settings-section-title">
+            Offline
+          </h2>
+          <div className="settings-row">
+            <span className="settings-row-icon" aria-hidden="true">
+              <WifiOff size={20} />
+            </span>
+            <div className="settings-row-copy">
+              <strong>Offline-Modus</strong>
+              <span>
+                Deaktiviert automatische Abrufe. Neue Beiträge und Medien rufst du nur noch
+                über die Schaltfläche „Sync“ ab.
+              </span>
+            </div>
+            <label className="offline-toggle">
+              <input
+                type="checkbox"
+                role="switch"
+                checked={offlineSettings.enabled}
+                onChange={(event) =>
+                  onOfflineSettingsChange({
+                    ...offlineSettings,
+                    enabled: event.target.checked,
+                  })
+                }
+                aria-label="Offline-Modus aktivieren"
+              />
+              <span className="offline-toggle-track" aria-hidden="true">
+                <span />
+              </span>
+              <span className="offline-toggle-label">
+                {offlineSettings.enabled ? 'An' : 'Aus'}
+              </span>
+            </label>
+          </div>
+          <div className="settings-row">
+            <div className="settings-row-copy">
+              <label htmlFor="offline-cache-limit">
+                <strong>Lokal zwischengespeicherte Beiträge</strong>
+              </label>
+              <span>
+                inklusive Bildern, Videos, Audio, Avataren und Emojis. Beim Sync fallen die
+                ältesten Beiträge über diesem Limit aus dem Cache.
+              </span>
+            </div>
+            <div className="offline-limit-control">
+              <input
+                id="offline-cache-limit"
+                type="number"
+                min={MIN_CACHED_STATUSES}
+                max={MAX_CACHED_STATUSES}
+                step={1}
+                value={offlineSettings.maxCachedStatuses}
+                disabled={!offlineSettings.enabled}
+                onChange={(event) =>
+                  onOfflineSettingsChange({
+                    ...offlineSettings,
+                    maxCachedStatuses: event.target.valueAsNumber,
+                  })
+                }
+              />
+              <span>Beiträge</span>
+            </div>
+          </div>
+          {offlineSettings.enabled && (
+            <div className="offline-settings-status" role="status">
+              <strong>
+                {cachedStatusCount} Beiträge im Cache · {outboxCount} im Postausgang
+              </strong>
+              <span>
+                Nach der Aktivierung einmal manuell synchronisieren. Der Postausgang wird
+                niemals automatisch gesendet und muss vor dem Deaktivieren geleert werden.
+              </span>
+            </div>
+          )}
+        </section>
+
         <section className="settings-section" aria-labelledby="settings-trending">
           <h2 id="settings-trending" className="settings-section-title">
             Trending
@@ -341,12 +433,24 @@ export function SettingsView({
             ) : null}
           </div>
 
-          <PushNotificationSettings
-            client={client}
-            vapidPublicKey={vapidPublicKey}
-            scopes={scopes}
-            onReauthenticate={onReauthenticate}
-          />
+          {offlineSettings.enabled ? (
+            <div className="settings-row">
+              <span className="settings-row-icon" aria-hidden="true">
+                <WifiOff size={20} />
+              </span>
+              <div className="settings-row-copy">
+                <strong>Push-Benachrichtigungen</strong>
+                <span>Im Offline-Modus nicht verfügbar.</span>
+              </div>
+            </div>
+          ) : (
+            <PushNotificationSettings
+              client={client}
+              vapidPublicKey={vapidPublicKey}
+              scopes={scopes}
+              onReauthenticate={onReauthenticate}
+            />
+          )}
         </section>
 
         <section className="settings-section" aria-labelledby="settings-licenses">

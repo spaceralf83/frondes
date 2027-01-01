@@ -41,9 +41,9 @@ function isLoopbackHost(hostname: string): boolean {
 }
 
 /**
- * Validates a custom emoji image URL. Only absolute `https:` URLs are allowed
- * (plus `http:` on loopback hosts for local development). Returns the
- * normalized URL or `null` if it must not be rendered.
+ * Validates a custom emoji image URL. Absolute `https:` URLs and local offline
+ * `blob:` URLs with an allowed source are accepted, plus `http:` on loopback
+ * hosts for local development. Returns the normalized URL or `null`.
  */
 export function getSafeEmojiUrl(raw: unknown): string | null {
   if (typeof raw !== 'string' || !raw.trim()) return null;
@@ -55,6 +55,15 @@ export function getSafeEmojiUrl(raw: unknown): string | null {
   }
   if (parsed.protocol === 'https:') return parsed.href;
   if (parsed.protocol === 'http:' && isLoopbackHost(parsed.hostname)) return parsed.href;
+  if (parsed.protocol === 'blob:') {
+    try {
+      const source = new URL(parsed.href.slice('blob:'.length));
+      if (source.protocol === 'https:') return parsed.href;
+      if (source.protocol === 'http:' && isLoopbackHost(source.hostname)) return parsed.href;
+    } catch {
+      return null;
+    }
+  }
   return null;
 }
 

@@ -12,6 +12,9 @@ import {
   X,
 } from 'lucide-react';
 import type { ScheduledStatus, StatusVisibility } from '../types/mastodon';
+import type { OutboxItem } from '../utils/offline';
+import { OfflineSyncBar } from './OfflineSyncBar';
+import { OutboxPanel } from './OutboxPanel';
 import {
   formatScheduledCountdown,
   formatScheduledDateTime,
@@ -35,6 +38,13 @@ interface ScheduledStatusesViewProps {
   hasMore: boolean;
   error: string | null;
   headerLeftSlot?: ReactNode;
+  offlineEnabled?: boolean;
+  outboxItems?: OutboxItem[];
+  cachedStatusCount?: number;
+  lastSyncedAt?: string | null;
+  syncing?: boolean;
+  onSync?: () => void;
+  onDeleteOutbox?: (id: string) => Promise<void>;
   onRefresh: () => void;
   onLoadMore: () => void;
   onEdit: (status: ScheduledStatus) => void;
@@ -50,6 +60,13 @@ export function ScheduledStatusesView({
   hasMore,
   error,
   headerLeftSlot,
+  offlineEnabled = false,
+  outboxItems = [],
+  cachedStatusCount = 0,
+  lastSyncedAt = null,
+  syncing = false,
+  onSync,
+  onDeleteOutbox,
   onRefresh,
   onLoadMore,
   onEdit,
@@ -120,38 +137,52 @@ export function ScheduledStatusesView({
   }
 
   return (
-    <section aria-label="Geplante Beiträge">
+    <section aria-label={offlineEnabled ? 'Postausgang und geplante Beiträge' : 'Geplante Beiträge'}>
       <header className="sticky-header">
         <div className="header-bar">
           <div className="header-left">
             {headerLeftSlot}
-            <h1 className="header-title">Geplante Beiträge</h1>
-            {statuses.length > 0 && (
-              <span className="header-subtitle">{statuses.length}</span>
+            <h1 className="header-title">
+              {offlineEnabled ? 'Geplant & Postausgang' : 'Geplante Beiträge'}
+            </h1>
+            {statuses.length + outboxItems.length > 0 && (
+              <span className="header-subtitle">{statuses.length + outboxItems.length}</span>
             )}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <button
-              type="button"
-              className="btn-outline"
-              style={{ height: 32, padding: '0 12px', fontSize: 13 }}
-              onClick={onOpenCompose}
-            >
-              Neu planen
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={onRefresh}
-              disabled={loading}
-              aria-label="Geplante Beiträge aktualisieren"
-              title="Aktualisieren"
-            >
-              <RefreshCw size={18} />
-            </button>
-          </div>
+          {!offlineEnabled && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button
+                type="button"
+                className="btn-outline"
+                style={{ height: 32, padding: '0 12px', fontSize: 13 }}
+                onClick={onOpenCompose}
+              >
+                Neu planen
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={onRefresh}
+                disabled={loading}
+                aria-label="Geplante Beiträge aktualisieren"
+                title="Aktualisieren"
+              >
+                <RefreshCw size={18} />
+              </button>
+            </div>
+          )}
         </div>
       </header>
+
+      {offlineEnabled && onSync && (
+        <OfflineSyncBar
+          cachedCount={cachedStatusCount}
+          outboxCount={outboxItems.length}
+          lastSyncedAt={lastSyncedAt}
+          syncing={syncing}
+          onSync={onSync}
+        />
+      )}
 
       {error && (
         <div style={{ padding: 16 }}>
@@ -161,11 +192,11 @@ export function ScheduledStatusesView({
         </div>
       )}
 
-      {loading && statuses.length === 0 ? (
+      {loading && statuses.length === 0 && !offlineEnabled ? (
         <div className="loading-center">
           <span className="spinner" />
         </div>
-      ) : statuses.length === 0 ? (
+      ) : statuses.length === 0 && !offlineEnabled ? (
         <div className="empty-state">
           <CalendarClock size={36} style={{ marginBottom: 12, opacity: 0.6 }} />
           <h2>Noch keine geplanten Beiträge</h2>
@@ -176,6 +207,25 @@ export function ScheduledStatusesView({
         </div>
       ) : (
         <>
+          {offlineEnabled && onDeleteOutbox && (
+            <OutboxPanel
+              items={outboxItems}
+              syncing={syncing}
+              onDelete={onDeleteOutbox}
+            />
+          )}
+
+          {offlineEnabled && statuses.length > 0 && (
+            <div className="scheduled-list-heading">
+              <h2>Geplante Beiträge</h2>
+              <span>{statuses.length}</span>
+            </div>
+          )}
+
+          {offlineEnabled && statuses.length === 0 && (
+            <div className="scheduled-offline-empty">Keine geplanten Beiträge gespeichert.</div>
+          )}
+
           {statuses.map((item) => {
             const isEditing = editingId === item.id;
             const isSaving = savingId === item.id;
@@ -332,6 +382,7 @@ export function ScheduledStatusesView({
                   </div>
                 )}
 
+                {!offlineEnabled && (
                 <div className="scheduled-card-actions">
                   {!isEditing && (
                     <>
@@ -378,11 +429,12 @@ export function ScheduledStatusesView({
                     </span>
                   </button>
                 </div>
+                )}
               </article>
             );
           })}
 
-          {hasMore && (
+          {hasMore && !offlineEnabled && (
             <button
               type="button"
               className="load-more-btn"
