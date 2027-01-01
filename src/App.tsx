@@ -2145,7 +2145,6 @@ export function App() {
       <RightSidebar
         client={client}
         currentUser={currentUser}
-        instanceInfo={instanceInfo}
         relationships={relationships}
         onEnsureRelationships={ensureRelationships}
         onToggleFollow={handleToggleFollow}
