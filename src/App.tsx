@@ -37,7 +37,7 @@ import { ExitAppDialog } from './components/ExitAppDialog';
 import { FollowListView } from './components/FollowListView';
 import { HomeView } from './components/HomeView';
 import { LoginView } from './components/LoginView';
-import { MobileRadialMenu } from './components/MobileRadialMenu';
+import { MobileFernMenu } from './components/MobileFernMenu';
 import { NotificationsView } from './components/NotificationsView';
 import { ProfileView } from './components/ProfileView';
 import { PwaUpdateModal } from './components/PwaUpdateModal';
@@ -2541,7 +2541,7 @@ export function App() {
       />
 
       {/* Mobile Radial Menu */}
-      <MobileRadialMenu
+      <MobileFernMenu
         items={[
           ...(showMobileCompose
             ? [
@@ -2626,7 +2626,7 @@ export function App() {
             id: 'profile',
             label: 'Profil',
             icon: (
-              <img src={currentUser.avatar} alt="" className="radial-menu-avatar" />
+              <img src={currentUser.avatar} alt="" className="fern-menu-avatar" />
             ),
             active:
               currentRoute.view === 'profile' &&
