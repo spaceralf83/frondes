@@ -3603,9 +3603,10 @@ select {
   }
 
   .fern-menu {
-    --frond-len: min(72vh, 145vw);
-    --frond-len: min(72dvh, 145vw);
-    --frond-width: 26px;
+    --frond-len: min(60vh, 145vw);
+    --frond-len: min(60dvh, 145vw);
+    --frond-curve: calc(var(--frond-len) * 0.2);
+    --vein-len: 54px;
     display: block;
   }
 
@@ -3681,29 +3682,55 @@ select {
     transform: rotate(-115deg);
   }
 
-  .fern::before {
-    content: '';
+  .fern-segment {
     position: absolute;
-    top: -1px;
-    left: 0;
+    left: calc(var(--sx) * var(--frond-len));
+    top: calc(var(--sy) * var(--frond-curve));
     z-index: -1;
-    width: var(--frond-len);
+    width: calc(var(--seg-len) * var(--frond-len));
     height: 2px;
     border-radius: 2px;
     background: var(--accent-soft);
     background: linear-gradient(
       90deg,
       color-mix(in srgb, var(--accent) 55%, transparent),
-      color-mix(in srgb, var(--accent) 22%, transparent)
+      color-mix(in srgb, var(--accent) 30%, transparent)
     );
-    transform: scaleX(0);
+    transform: rotate(var(--seg-angle)) scaleX(0);
     transform-origin: 0 50%;
-    transition: transform 0.4s cubic-bezier(0.32, 0.72, 0.24, 1) 0.25s;
+    transition: transform 0.3s cubic-bezier(0.32, 0.72, 0.24, 1) var(--close-delay, 0ms);
+    pointer-events: none;
   }
 
-  .fern-menu.open .fern::before {
-    transform: scaleX(1);
-    transition: transform 0.55s cubic-bezier(0.32, 0.72, 0.24, 1) 0s;
+  .fern-menu.open .fern-segment {
+    transform: rotate(var(--seg-angle)) scaleX(1);
+    transition-delay: var(--open-delay, 0ms);
+  }
+
+  .fern-vein {
+    position: absolute;
+    left: calc(var(--fx) * var(--frond-len));
+    top: calc(var(--fy) * var(--frond-curve));
+    z-index: -1;
+    width: var(--vein-len);
+    height: 1.5px;
+    border-radius: 2px;
+    background: var(--accent-soft);
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--accent) 50%, transparent),
+      color-mix(in srgb, var(--accent) 22%, transparent)
+    );
+    transform: rotate(var(--angle)) scaleX(0);
+    transform-origin: 0 50%;
+    transition: transform 0.3s cubic-bezier(0.32, 0.72, 0.24, 1) var(--close-delay, 0ms);
+    pointer-events: none;
+  }
+
+  .fern-menu.open .fern-vein {
+    transform: rotate(var(--angle)) scaleX(1);
+    transition-duration: 0.35s;
+    transition-delay: var(--open-delay, 0ms);
   }
 
   .fern-item {
@@ -3713,17 +3740,17 @@ select {
     width: 0;
     height: 0;
     pointer-events: none;
-    transform: translate(0, 0) rotate(calc(var(--side) * var(--fold)));
+    transform: translate(0, 0) rotate(var(--fold-angle));
     transition: transform 0.4s cubic-bezier(0.32, 0.72, 0.24, 1) var(--close-delay, 0ms);
   }
 
   .fern-menu.open .fern-item {
     pointer-events: auto;
     transform: translate(
-        calc(var(--d) * var(--frond-len)),
-        calc(var(--side) * var(--frond-width))
+        calc(var(--fx) * var(--frond-len) + var(--vx) * var(--vein-len)),
+        calc(var(--fy) * var(--frond-curve) + var(--vy) * var(--vein-len))
       )
-      rotate(calc(var(--side) * var(--tilt)));
+      rotate(var(--angle));
     transition-duration: 0.5s;
     transition-delay: var(--open-delay, 0ms);
   }
@@ -3778,7 +3805,7 @@ select {
 
   .fern-item-icon {
     opacity: 0;
-    transform: rotate(calc(115deg - var(--side) * var(--fold))) scale(0.3);
+    transform: rotate(var(--icon-closed)) scale(0.3);
     transition:
       transform 0.4s cubic-bezier(0.32, 0.72, 0.24, 1) var(--close-delay, 0ms),
       opacity 0.22s ease var(--close-delay, 0ms);
@@ -3786,7 +3813,7 @@ select {
 
   .fern-menu.open .fern-item-icon {
     opacity: 1;
-    transform: rotate(calc(115deg - var(--side) * var(--tilt))) scale(1);
+    transform: rotate(var(--icon-open)) scale(1);
     transition-duration: 0.5s, 0.3s;
     transition-delay: var(--open-delay, 0ms), var(--open-delay, 0ms);
   }
@@ -3827,7 +3854,8 @@ select {
     .fern-menu-backdrop,
     .fern-menu-trigger,
     .fern,
-    .fern::before,
+    .fern-segment,
+    .fern-vein,
     .fern-item,
     .fern-item::after,
     .fern-item-icon {
