@@ -98,9 +98,18 @@ export function MobileFernMenu({ items }: MobileFernMenuProps) {
             }
           />
         ))}
-        {nodeParams.map(({ node, nodeIndex, x, y, tangent }) =>
-          node.map((item, sideIndex) => {
-            const side = node.length === 1 ? 0 : sideIndex === 0 ? 1 : -1;
+        {nodeParams.map(({ node, nodeIndex, x, y, tangent }) => {
+          const nodeStyle = {
+            '--fx': String(x),
+            '--fy': String(y),
+            '--open-delay': `${Math.max(0, OPEN_BASE_MS + nodeIndex * OPEN_STEP_MS - 40)}ms`,
+            '--close-delay': `${(nodeCount - 1 - nodeIndex) * CLOSE_STEP_MS}ms`,
+          } as CSSProperties;
+          return (
+            <Fragment key={`node-${nodeIndex}`}>
+              <div className="fern-node" aria-hidden="true" style={nodeStyle} />
+              {node.map((item, sideIndex) => {
+                const side = node.length === 1 ? 0 : sideIndex === 0 ? 1 : -1;
             const angle = tangent + side * TILT_DEG;
             const radians = (angle * Math.PI) / 180;
             const foldAngle = side * FOLD_DEG;
@@ -154,8 +163,10 @@ export function MobileFernMenu({ items }: MobileFernMenuProps) {
                 </div>
               </Fragment>
             );
-          }),
-        )}
+              })}
+            </Fragment>
+          );
+        })}
       </div>
       <button
         type="button"
